@@ -9,11 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Plus, Book, FileText, HelpCircle, Check, Trash2, Save, Loader2, Sparkles, Mic, ExternalLink, FileText as FileIcon } from 'lucide-react';
-
-// 课文分类
-const LESSON_CATEGORIES = ['诗词', '散文', '古文', '现代文', '议论文', '说明文', '小说'];
+import { Search, Plus, Book, FileText, HelpCircle, Check, Trash2, Save, Loader2, Sparkles, Mic, ExternalLink, FileText as FileIcon, Wand2 } from 'lucide-react';
 
 export default function BeforeClassModule() {
   const [customLessons, setCustomLessons] = useState<any[]>([]);
@@ -32,7 +28,8 @@ export default function BeforeClassModule() {
 
   // 添加自定义课文表单状态
   const [showAddLesson, setShowAddLesson] = useState(false);
-  const [newLesson, setNewLesson] = useState({ title: '', author: '', category: '' });
+  const [newLesson, setNewLesson] = useState({ title: '', author: '' });
+  const [isDetectingCategory, setIsDetectingCategory] = useState(false);
 
   // 从 localStorage 加载课文列表
   useEffect(() => {
@@ -53,21 +50,50 @@ export default function BeforeClassModule() {
   ];
 
   // 添加自定义课文
-  const addCustomLesson = () => {
-    if (newLesson.title.trim() && newLesson.author.trim() && newLesson.category) {
-      const lesson = {
-        id: Date.now(),
-        title: newLesson.title,
-        author: newLesson.author,
-        category: newLesson.category,
-        createdAt: new Date().toLocaleString(),
-      };
-      const updatedLessons = [...customLessons, lesson];
-      setCustomLessons(updatedLessons);
-      // 保存到 localStorage
-      localStorage.setItem('customLessons', JSON.stringify(updatedLessons));
-      setNewLesson({ title: '', author: '', category: '' });
-      setShowAddLesson(false);
+  const addCustomLesson = async () => {
+    if (newLesson.title.trim() && newLesson.author.trim()) {
+      setIsDetectingCategory(true);
+      
+      try {
+        // 调用 AI 自动分类
+        const response = await fetch('/api/detect-category', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            lessonTitle: newLesson.title,
+            lessonAuthor: newLesson.author,
+          }),
+        });
+
+        const result = await response.json();
+        
+        if (result.success) {
+          const category = result.data.category;
+          
+          const lesson = {
+            id: Date.now(),
+            title: newLesson.title,
+            author: newLesson.author,
+            category: category,
+            createdAt: new Date().toLocaleString(),
+          };
+          const updatedLessons = [...customLessons, lesson];
+          setCustomLessons(updatedLessons);
+          // 保存到 localStorage
+          localStorage.setItem('customLessons', JSON.stringify(updatedLessons));
+          setNewLesson({ title: '', author: '' });
+          setShowAddLesson(false);
+        } else {
+          alert('分类检测失败，请重试');
+        }
+      } catch (error) {
+        console.error('分类检测失败:', error);
+        alert('分类检测失败，请重试');
+      } finally {
+        setIsDetectingCategory(false);
+      }
     }
   };
 
@@ -243,6 +269,10 @@ export default function BeforeClassModule() {
             {/* 添加自定义课文表单 */}
             {showAddLesson && (
               <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 space-y-3">
+                <div className="flex items-center gap-2 text-sm text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-900/50 p-2 rounded">
+                  <Wand2 className="h-4 w-4" />
+                  <span>AI 将根据标题和作者自动识别课文类别</span>
+                </div>
                 <Input
                   placeholder="课文标题..."
                   value={newLesson.title}
@@ -253,32 +283,31 @@ export default function BeforeClassModule() {
                   value={newLesson.author}
                   onChange={(e) => setNewLesson({ ...newLesson, author: e.target.value })}
                 />
-                <Select
-                  value={newLesson.category}
-                  onValueChange={(value) => setNewLesson({ ...newLesson, category: value })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="选择分类" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {LESSON_CATEGORIES.map((category) => (
-                      <SelectItem key={category} value={category}>
-                        {category}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
                 <div className="flex gap-2">
-                  <Button onClick={addCustomLesson} className="flex-1">
-                    <Save className="h-4 w-4 mr-2" />
-                    保存课文
+                  <Button 
+                    onClick={addCustomLesson} 
+                    className="flex-1"
+                    disabled={isDetectingCategory}
+                  >
+                    {isDetectingCategory ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        正在识别分类...
+                      </>
+                    ) : (
+                      <>
+                        <Save className="h-4 w-4 mr-2" />
+                        保存课文
+                      </>
+                    )}
                   </Button>
                   <Button
                     variant="outline"
                     onClick={() => {
                       setShowAddLesson(false);
-                      setNewLesson({ title: '', author: '', category: '' });
+                      setNewLesson({ title: '', author: '' });
                     }}
+                    disabled={isDetectingCategory}
                   >
                     取消
                   </Button>

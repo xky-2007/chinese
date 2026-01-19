@@ -404,6 +404,11 @@ export default function AfterClassModule() {
           // 清理Markdown格式
           let cleanedLine = line.replace(/\*\*/g, '').trim();
 
+          // 如果这行包含答案标记，不应该作为选项或续行
+          if (cleanedLine.includes('【答案】') || cleanedLine.includes('【参考答案】') || cleanedLine.includes('【解析】')) {
+            return;
+          }
+
           // 检查是否是选项行（以 A-D 开头，后跟点或顿号）
           const optionMatch = cleanedLine.match(/^([A-D])[.、]\s*(.+)$/);
           if (optionMatch) {
@@ -417,13 +422,19 @@ export default function AfterClassModule() {
 
           // 如果已经在选项区域，检查是否继续选项的多行内容
           if (isInOptions) {
-            // 如果不是新的选项，也不是答案，可能是选项的续行
-            if (!cleanedLine.match(/^([A-D])[.、]/)) {
+            // 只有当这行不以特殊标记开头时，才作为续行
+            if (!cleanedLine.match(/^([A-D])[.、]/) &&
+                !cleanedLine.startsWith('【答案】') &&
+                !cleanedLine.startsWith('【参考答案】') &&
+                !cleanedLine.startsWith('【解析】')) {
               const lastOption = question.options[question.options.length - 1];
               if (lastOption) {
                 lastOption.content += ' ' + cleanedLine;
                 return;
               }
+            } else {
+              // 遇到新的选项或其他标记，结束续行
+              isInOptions = false;
             }
           }
         }

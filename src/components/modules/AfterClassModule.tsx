@@ -261,48 +261,44 @@ export default function AfterClassModule() {
 
       let isInExplanation = false;
       let isInReferenceAnswer = false;
+      let isInOptions = false;
       let explanationLines: string[] = [];
       let refAnswerLines: string[] = [];
 
-      lines.forEach(line => {
+      lines.forEach((line) => {
         // 解析题型
-        const typeMatch = line.match(/【题型】(.+?)（(\d+)分）\*\*/);
+        const typeMatch = line.match(/【题型】(.+?)（(\d+)分）/);
         if (typeMatch) {
           question.type = typeMatch[1];
           question.points = parseInt(typeMatch[2]);
         }
 
         // 解析能力层级
-        const levelMatch = line.match(/【能力层级】(.+?)\*\*/);
+        const levelMatch = line.match(/【能力层级】(.+)/);
         if (levelMatch) {
           question.abilityLevel = levelMatch[1];
         }
 
         // 解析题干
-        const stemMatch = line.match(/\*\*【题干】\*\*\s*(.+)/);
+        const stemMatch = line.match(/【题干】\s*(.+)/);
         if (stemMatch) {
           question.stem = stemMatch[1].trim();
-        }
-
-        // 解析选项（支持 A. 或 A. 开头的格式）
-        const optionMatch = line.match(/^([A-D])[.、]\s*(.+)$/);
-        if (optionMatch && !line.includes('【') && !isInExplanation && !isInReferenceAnswer) {
-          question.options.push({
-            letter: optionMatch[1],
-            content: optionMatch[2].trim()
-          });
+          return;
         }
 
         // 解析答案（选择题）
-        const answerMatch = line.match(/\*\*【答案】\*\*\s*([A-D])/);
+        const answerMatch = line.match(/【答案】\s*([A-D])/);
         if (answerMatch) {
           question.answer = answerMatch[1];
+          isInOptions = false;
+          return;
         }
 
         // 解析参考答案（简答题）- 开始标记
         if (line.includes('【参考答案】')) {
+          isInOptions = false;
           isInReferenceAnswer = true;
-          const content = line.replace(/\*\*【参考答案】\*\*/, '').trim();
+          const content = line.replace(/【参考答案】/, '').trim();
           if (content) {
             refAnswerLines.push(content);
           }
@@ -317,9 +313,10 @@ export default function AfterClassModule() {
 
         // 解析解析 - 开始标记
         if (line.includes('【解析】')) {
+          isInOptions = false;
           isInReferenceAnswer = false;
           isInExplanation = true;
-          const content = line.replace(/\*\*【解析】\*\*/, '').trim();
+          const content = line.replace(/【解析】/, '').trim();
           if (content) {
             explanationLines.push(content);
           }
@@ -329,6 +326,36 @@ export default function AfterClassModule() {
         // 解析解析内容
         if (isInExplanation) {
           explanationLines.push(line.trim());
+          return;
+        }
+
+        // 解析选项（在题干之后，答案之前）
+        if (question.stem && !isInExplanation && !isInReferenceAnswer && !question.answer) {
+          // 清理Markdown格式
+          let cleanedLine = line.replace(/\*\*/g, '').trim();
+
+          // 检查是否是选项行（以 A-D 开头，后跟点或顿号）
+          const optionMatch = cleanedLine.match(/^([A-D])[.、]\s*(.+)$/);
+          if (optionMatch) {
+            isInOptions = true;
+            question.options.push({
+              letter: optionMatch[1],
+              content: optionMatch[2].trim()
+            });
+            return;
+          }
+
+          // 如果已经在选项区域，检查是否继续选项的多行内容
+          if (isInOptions) {
+            // 如果不是新的选项，也不是答案，可能是选项的续行
+            if (!cleanedLine.match(/^([A-D])[.、]/)) {
+              const lastOption = question.options[question.options.length - 1];
+              if (lastOption) {
+                lastOption.content += ' ' + cleanedLine;
+                return;
+              }
+            }
+          }
         }
       });
 

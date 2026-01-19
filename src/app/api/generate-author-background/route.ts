@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { LLMClient, Config } from 'coze-coding-dev-sdk';
+import { LLMClient, Config, APIError } from 'coze-coding-dev-sdk';
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,8 +12,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // 初始化配置和客户端
+    console.log('[AI API] 初始化 LLM 客户端...');
     const config = new Config();
     const client = new LLMClient(config);
+    console.log('[AI API] LLM 客户端初始化成功');
 
     const systemPrompt = `你是一位高中语文教育专家，擅长分析和讲解文学作品的创作背景。你的任务是详细阐述作者创作某篇课文的背景信息，帮助学生更好地理解作品的内涵。
 
@@ -90,10 +93,40 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('API 错误:', error);
+    console.error('[AI API] 详细错误信息:', error);
+
+    // 区分不同类型的错误
+    let errorMessage = '服务器内部错误';
+    let statusCode = 500;
+
+    if (error instanceof APIError) {
+      console.error('[AI API] API 错误详情:');
+      console.error('  - 消息:', error.message);
+      console.error('  - 状态码:', error.statusCode);
+      console.error('  - 错误类型:', error.name);
+
+      const status = error.statusCode || 500;
+
+      if (status === 401) {
+        errorMessage = 'API 认证失败，请检查环境变量配置';
+      } else if (status === 403) {
+        errorMessage = 'API 权限不足，请检查访问权限';
+      } else if (status === 429) {
+        errorMessage = 'API 请求频率超限，请稍后重试';
+      } else if (status >= 500) {
+        errorMessage = 'AI 服务暂时不可用，请稍后重试';
+      } else {
+        errorMessage = `API 错误: ${error.message}`;
+      }
+      statusCode = status;
+    } else if (error instanceof Error) {
+      console.error('[AI API] 错误堆栈:', error.stack);
+      errorMessage = `错误: ${error.message}`;
+    }
+
     return NextResponse.json(
-      { success: false, error: '服务器内部错误' },
-      { status: 500 }
+      { success: false, error: errorMessage },
+      { status: statusCode }
     );
   }
 }

@@ -240,9 +240,11 @@ export default function AfterClassModule() {
 
   // 处理选择题选项选择
   const handleOptionSelect = (questionNum: number, option: string) => {
+    const cleanedOption = option.trim();
+    console.log(`选择答案: 题目 ${questionNum}, 选项 ${cleanedOption}`);
     setUserAnswers(prev => ({
       ...prev,
-      [questionNum]: option
+      [questionNum]: cleanedOption
     }));
   };
 
@@ -261,29 +263,45 @@ export default function AfterClassModule() {
     let score = 0;
     const results: { [key: number]: boolean | null } = {};
 
+    console.log('开始判分...');
+    console.log('用户答案:', userAnswers);
+
     questions.forEach((q) => {
       total += q.points;
+      const userAnswer = userAnswers[q.id];
+      const correctAnswer = q.answer?.trim();
+
+      console.log(`题目 ${q.id}:`, {
+        type: q.type,
+        userAnswer,
+        correctAnswer,
+        points: q.points
+      });
 
       if (q.type === '选择题') {
-        const userAnswer = userAnswers[q.id];
-        if (userAnswer === q.answer) {
+        if (userAnswer && correctAnswer && userAnswer.trim() === correctAnswer) {
           score += q.points;
           results[q.id] = true; // 正确
+          console.log(`题目 ${q.id}: 正确，得 ${q.points} 分`);
         } else if (userAnswer) {
           results[q.id] = false; // 错误
+          console.log(`题目 ${q.id}: 错误`);
         } else {
           results[q.id] = null; // 未答
+          console.log(`题目 ${q.id}: 未答`);
         }
       } else if (q.type === '简答题') {
         // 简答题暂时显示为 null，需要人工评分
         results[q.id] = null;
         // 简答题暂时按 50% 计分（后续可以改进为自动评分）
-        if (userAnswers[q.id] && userAnswers[q.id].trim().length > 10) {
+        if (userAnswer && userAnswer.trim().length > 10) {
           score += Math.floor(q.points * 0.5);
+          console.log(`题目 ${q.id}: 简答题，得 ${Math.floor(q.points * 0.5)} 分`);
         }
       }
     });
 
+    console.log('判分完成:', { total, score, results });
     setTotalScore(total);
     setUserScore(score);
     setQuestionResults(results);
@@ -359,7 +377,7 @@ export default function AfterClassModule() {
         // 解析答案（选择题）
         const answerMatch = line.match(/【答案】\s*([A-D])/);
         if (answerMatch) {
-          question.answer = answerMatch[1];
+          question.answer = answerMatch[1].trim();
           isInOptions = false;
           return;
         }
@@ -449,6 +467,14 @@ export default function AfterClassModule() {
       if (explanationLines.length > 0) {
         question.explanation = explanationLines.join('\n');
       }
+
+      // 打印解析结果（调试用）
+      console.log(`题目 ${question.id} 解析完成:`, {
+        type: question.type,
+        answer: question.answer,
+        options: question.options.map((o: any) => o.letter),
+        points: question.points
+      });
 
       return question;
     });

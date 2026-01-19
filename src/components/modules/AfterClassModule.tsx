@@ -263,32 +263,37 @@ export default function AfterClassModule() {
     let score = 0;
     const results: { [key: number]: boolean | null } = {};
 
-    console.log('开始判分...');
-    console.log('用户答案:', userAnswers);
+    console.log('========== 开始判分 ==========');
+    console.log('原始题目内容:', comprehensionQuestions);
+    console.log('解析后的题目数量:', questions.length);
+    console.log('用户答案 (userAnswers):', userAnswers);
+    console.log('用户答案的键:', Object.keys(userAnswers));
 
-    questions.forEach((q) => {
+    questions.forEach((q, idx) => {
       total += q.points;
       const userAnswer = userAnswers[q.id];
       const correctAnswer = q.answer?.trim();
 
-      console.log(`题目 ${q.id}:`, {
-        type: q.type,
-        userAnswer,
-        correctAnswer,
-        points: q.points
-      });
+      console.log(`\n----- 题目 ${q.id} (数组索引: ${idx}) -----`);
+      console.log('题型:', q.type);
+      console.log('题干:', q.stem);
+      console.log('正确答案:', correctAnswer, `(类型: ${typeof correctAnswer})`);
+      console.log('用户答案:', userAnswer, `(类型: ${typeof userAnswer})`);
+      console.log('答案是否匹配:', userAnswer?.trim() === correctAnswer);
+      console.log('分值:', q.points);
+      console.log('选项:', q.options.map((o: any) => `${o.letter}: ${o.content.substring(0, 30)}...`));
 
       if (q.type === '选择题') {
         if (userAnswer && correctAnswer && userAnswer.trim() === correctAnswer) {
           score += q.points;
           results[q.id] = true; // 正确
-          console.log(`题目 ${q.id}: 正确，得 ${q.points} 分`);
+          console.log(`✓ 正确！得分: ${q.points}`);
         } else if (userAnswer) {
           results[q.id] = false; // 错误
-          console.log(`题目 ${q.id}: 错误`);
+          console.log(`✗ 错误！原因: 用户答案 "${userAnswer}" ≠ 正确答案 "${correctAnswer}"`);
         } else {
           results[q.id] = null; // 未答
-          console.log(`题目 ${q.id}: 未答`);
+          console.log(`? 未答`);
         }
       } else if (q.type === '简答题') {
         // 简答题暂时显示为 null，需要人工评分
@@ -296,12 +301,19 @@ export default function AfterClassModule() {
         // 简答题暂时按 50% 计分（后续可以改进为自动评分）
         if (userAnswer && userAnswer.trim().length > 10) {
           score += Math.floor(q.points * 0.5);
-          console.log(`题目 ${q.id}: 简答题，得 ${Math.floor(q.points * 0.5)} 分`);
+          console.log(`简答题，得 ${Math.floor(q.points * 0.5)} 分`);
+        } else {
+          console.log(`简答题，未评分`);
         }
       }
     });
 
-    console.log('判分完成:', { total, score, results });
+    console.log('\n========== 判分完成 ==========');
+    console.log('总分:', total);
+    console.log('得分:', score);
+    console.log('正确率:', total > 0 ? ((score / total) * 100).toFixed(1) + '%' : '0%');
+    console.log('题目结果:', results);
+
     setTotalScore(total);
     setUserScore(score);
     setQuestionResults(results);
@@ -431,9 +443,11 @@ export default function AfterClassModule() {
           const optionMatch = cleanedLine.match(/^([A-D])[.、]\s*(.+)$/);
           if (optionMatch) {
             isInOptions = true;
+            const optionLetter = optionMatch[1].trim();
+            const optionContent = optionMatch[2].trim();
             question.options.push({
-              letter: optionMatch[1],
-              content: optionMatch[2].trim()
+              letter: optionLetter,
+              content: optionContent
             });
             return;
           }

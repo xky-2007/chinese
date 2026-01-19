@@ -101,7 +101,6 @@ export default function AfterClassModule() {
         body: JSON.stringify({
           lessonTitle: selectedLesson.title,
           lessonAuthor: selectedLesson.author,
-          lessonCategory: selectedLesson.category,
         }),
       });
 
@@ -197,7 +196,6 @@ export default function AfterClassModule() {
     // 生成 Markdown 内容
     let markdownContent = `# ${selectedLesson.title} - 阅读理解题\n\n`;
     markdownContent += `**作者**：${selectedLesson.author}  \n`;
-    markdownContent += `**分类**：${selectedLesson.category}  \n`;
     markdownContent += `**生成时间**：${new Date().toLocaleString()}\n\n`;
     markdownContent += `---\n\n`;
 
@@ -538,7 +536,6 @@ export default function AfterClassModule() {
 
           {selectedLesson && (
             <div className="flex items-center gap-2">
-              <Badge variant="outline">{selectedLesson.category}</Badge>
               <Badge variant="secondary">{selectedLesson.author}</Badge>
             </div>
           )}

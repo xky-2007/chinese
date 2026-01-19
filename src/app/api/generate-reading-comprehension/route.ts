@@ -3,7 +3,7 @@ import { LLMClient, Config } from 'coze-coding-dev-sdk';
 
 export async function POST(request: NextRequest) {
   try {
-    const { lessonTitle, lessonAuthor, lessonCategory } = await request.json();
+    const { lessonTitle, lessonAuthor } = await request.json();
 
     if (!lessonTitle || !lessonAuthor) {
       return NextResponse.json(
@@ -115,7 +115,7 @@ D. 选项D内容
 3. 评价论据的有效性和论证的严密性
 4. 探究文章的现实意义和价值`;
 
-    const userPrompt = `请严格按照高中语文课程标准命题规范，为课文《${lessonTitle}》（作者：${lessonAuthor}，体裁：${lessonCategory || '未知'}》）设计 5-6 道阅读理解题。
+    const userPrompt = `请严格按照高中语文课程标准命题规范，为课文《${lessonTitle}》（作者：${lessonAuthor}）设计 5-6 道阅读理解题。
 
 要求：
 1. 题型搭配：选择题 2-3 道，简答题 2-3 道

@@ -3,7 +3,7 @@ import { LLMClient, Config } from 'coze-coding-dev-sdk';
 
 export async function POST(request: NextRequest) {
   try {
-    const { lessonTitle, lessonAuthor, lessonCategory } = await request.json();
+    const { lessonTitle, lessonAuthor } = await request.json();
 
     if (!lessonTitle || !lessonAuthor) {
       return NextResponse.json(
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
 ## 学习要点
 总结这篇课文的学习重点和需要注意的地方。`;
 
-    const userPrompt = `请详细分析课文《${lessonTitle}》（作者：${lessonAuthor}，体裁：${lessonCategory || '未知'}）的创作背景，帮助学生更好地理解这篇课文。`;
+    const userPrompt = `请详细分析课文《${lessonTitle}》（作者：${lessonAuthor}）的创作背景，帮助学生更好地理解这篇课文。`;
 
     const messages: Array<{ role: 'system' | 'user'; content: string }> = [
       { role: 'system', content: systemPrompt },

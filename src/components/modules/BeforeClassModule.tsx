@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
-import { Search, Plus, Book, FileText, HelpCircle, Check, Trash2, Save, Loader2, Sparkles, Mic, ExternalLink, FileText as FileIcon, Wand2 } from 'lucide-react';
+import { Search, Plus, Book, FileText, HelpCircle, Check, Trash2, Save, Loader2, Sparkles, Mic, ExternalLink, FileText as FileIcon } from 'lucide-react';
 
 export default function BeforeClassModule() {
   const [customLessons, setCustomLessons] = useState<any[]>([]);
@@ -29,7 +29,6 @@ export default function BeforeClassModule() {
   // 添加自定义课文表单状态
   const [showAddLesson, setShowAddLesson] = useState(false);
   const [newLesson, setNewLesson] = useState({ title: '', author: '' });
-  const [isDetectingCategory, setIsDetectingCategory] = useState(false);
 
   // 从 localStorage 加载课文列表
   useEffect(() => {
@@ -56,75 +55,20 @@ export default function BeforeClassModule() {
   ];
 
   // 添加自定义课文
-  const addCustomLesson = async () => {
+  const addCustomLesson = () => {
     if (newLesson.title.trim() && newLesson.author.trim()) {
-      setIsDetectingCategory(true);
-      
-      try {
-        // 调用 AI 自动分类
-        const response = await fetch('/api/detect-category', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            lessonTitle: newLesson.title,
-            lessonAuthor: newLesson.author,
-          }),
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const result = await response.json();
-        
-        let category = '现代文'; // 默认分类
-        
-        if (result.success && result.data && result.data.category) {
-          category = result.data.category;
-        } else {
-          console.warn('分类检测失败或返回无效数据，使用默认分类');
-          if (result.error) {
-            console.error('分类检测错误信息:', result.error);
-          }
-        }
-        
-        const lesson = {
-          id: Date.now(),
-          title: newLesson.title,
-          author: newLesson.author,
-          category: category,
-          createdAt: new Date().toLocaleString(),
-        };
-        const updatedLessons = [...customLessons, lesson];
-        setCustomLessons(updatedLessons);
-        // 保存到 localStorage
-        localStorage.setItem('customLessons', JSON.stringify(updatedLessons));
-        setNewLesson({ title: '', author: '' });
-        setShowAddLesson(false);
-      } catch (error) {
-        console.error('分类检测失败，使用默认分类:', error);
-        
-        // 即使失败也允许添加课文，使用默认分类
-        const lesson = {
-          id: Date.now(),
-          title: newLesson.title,
-          author: newLesson.author,
-          category: '现代文',
-          createdAt: new Date().toLocaleString(),
-        };
-        const updatedLessons = [...customLessons, lesson];
-        setCustomLessons(updatedLessons);
-        localStorage.setItem('customLessons', JSON.stringify(updatedLessons));
-        setNewLesson({ title: '', author: '' });
-        setShowAddLesson(false);
-        
-        // 提示用户使用了默认分类
-        alert(`添加成功！但由于分类检测失败，已使用默认分类"现代文"。您可以稍后重新添加以获取正确分类。`);
-      } finally {
-        setIsDetectingCategory(false);
-      }
+      const lesson = {
+        id: Date.now(),
+        title: newLesson.title,
+        author: newLesson.author,
+        createdAt: new Date().toLocaleString(),
+      };
+      const updatedLessons = [...customLessons, lesson];
+      setCustomLessons(updatedLessons);
+      // 保存到 localStorage
+      localStorage.setItem('customLessons', JSON.stringify(updatedLessons));
+      setNewLesson({ title: '', author: '' });
+      setShowAddLesson(false);
     }
   };
 
@@ -165,7 +109,6 @@ export default function BeforeClassModule() {
         body: JSON.stringify({
           lessonTitle: lesson.title,
           lessonAuthor: lesson.author,
-          lessonCategory: lesson.category,
         }),
       });
 
@@ -226,7 +169,6 @@ export default function BeforeClassModule() {
         body: JSON.stringify({
           lessonTitle: lesson.title,
           lessonAuthor: lesson.author,
-          lessonCategory: lesson.category,
         }),
       });
 
@@ -306,10 +248,6 @@ export default function BeforeClassModule() {
             {/* 添加自定义课文表单 */}
             {showAddLesson && (
               <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 space-y-3">
-                <div className="flex items-center gap-2 text-sm text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-900/50 p-2 rounded">
-                  <Wand2 className="h-4 w-4" />
-                  <span>AI 将根据标题和作者自动识别课文类别</span>
-                </div>
                 <Input
                   placeholder="课文标题..."
                   value={newLesson.title}
@@ -324,19 +262,9 @@ export default function BeforeClassModule() {
                   <Button 
                     onClick={addCustomLesson} 
                     className="flex-1"
-                    disabled={isDetectingCategory}
                   >
-                    {isDetectingCategory ? (
-                      <>
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        正在识别分类...
-                      </>
-                    ) : (
-                      <>
-                        <Save className="h-4 w-4 mr-2" />
-                        保存课文
-                      </>
-                    )}
+                    <Save className="h-4 w-4 mr-2" />
+                    保存课文
                   </Button>
                   <Button
                     variant="outline"
@@ -344,7 +272,6 @@ export default function BeforeClassModule() {
                       setShowAddLesson(false);
                       setNewLesson({ title: '', author: '' });
                     }}
-                    disabled={isDetectingCategory}
                   >
                     取消
                   </Button>
@@ -384,22 +311,17 @@ export default function BeforeClassModule() {
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <h4 className="font-medium text-sm flex-1 truncate">{lesson.title}</h4>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <Badge variant="outline" className="text-xs">
-                          {lesson.category}
-                        </Badge>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            deleteCustomLesson(lesson.id);
-                          }}
-                          className="h-6 w-6 p-0 text-red-500 hover:bg-red-50"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteCustomLesson(lesson.id);
+                        }}
+                        className="h-6 w-6 p-0 text-red-500 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
                     </div>
                     <p className="text-xs text-gray-600 dark:text-gray-400">
                       作者：{lesson.author}
@@ -413,7 +335,6 @@ export default function BeforeClassModule() {
               <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/30">
                 <div className="flex items-center justify-between mb-2">
                   <h3 className="font-semibold text-lg">{selectedLesson.title}</h3>
-                  <Badge variant="secondary">{selectedLesson.category}</Badge>
                 </div>
                 <p className="text-sm text-gray-600 dark:text-gray-400">
                   作者：{selectedLesson.author}
@@ -442,7 +363,7 @@ export default function BeforeClassModule() {
                 </div>
                 <p className="text-sm font-semibold">{selectedLesson.title}</p>
                 <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                  作者：{selectedLesson.author} | {selectedLesson.category}
+                  作者：{selectedLesson.author}
                 </p>
               </div>
             )}

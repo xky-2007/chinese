@@ -6,12 +6,11 @@ export const runtime = 'nodejs';
 interface SearchReadingLinksRequest {
   lessonTitle: string;
   lessonAuthor?: string;
-  lessonCategory?: string;
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const { lessonTitle, lessonAuthor, lessonCategory }: SearchReadingLinksRequest = await req.json();
+    const { lessonTitle, lessonAuthor }: SearchReadingLinksRequest = await req.json();
 
     // 验证输入
     if (!lessonTitle) {

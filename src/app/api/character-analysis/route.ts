@@ -3,7 +3,7 @@ import { LLMClient, Config } from 'coze-coding-dev-sdk';
 
 export async function POST(request: NextRequest) {
   try {
-    const { lessonTitle, lessonAuthor, lessonCategory, characterName, mode } = await request.json();
+    const { lessonTitle, lessonAuthor, characterName, mode } = await request.json();
 
     if (!lessonTitle || !lessonAuthor) {
       return NextResponse.json(
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
 人物2
 人物3`;
 
-      userPrompt = `请列出课文《${lessonTitle}》（作者：${lessonAuthor}，体裁：${lessonCategory || '未知'}）中的主要人物列表。`;
+      userPrompt = `请列出课文《${lessonTitle}》（作者：${lessonAuthor}）中的主要人物列表。`;
     }
     // 模式2：分析人物形象
     else if (mode === 'analyze') {
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
 ## 关键语句摘录
 摘录文中描写该人物的关键语句，并简要分析。`;
 
-      userPrompt = `请详细分析课文《${lessonTitle}》（作者：${lessonAuthor}，体裁：${lessonCategory || '未知'}）中人物"${characterName}"的形象。`;
+      userPrompt = `请详细分析课文《${lessonTitle}》（作者：${lessonAuthor}）中人物"${characterName}"的形象。`;
     } else {
       return NextResponse.json(
         { success: false, error: '无效的分析模式' },

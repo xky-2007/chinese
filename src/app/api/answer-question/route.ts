@@ -4,7 +4,7 @@ import { LLMClient, Config } from 'coze-coding-dev-sdk';
 // 解答预习疑问
 export async function POST(req: NextRequest) {
   try {
-    const { lessonTitle, lessonAuthor, lessonCategory, question } = await req.json();
+    const { lessonTitle, lessonAuthor, question } = await req.json();
 
     // 验证输入
     if (!lessonTitle || !question) {
@@ -43,7 +43,6 @@ export async function POST(req: NextRequest) {
 
 课文标题：${lessonTitle}
 作者：${lessonAuthor || '未知'}
-分类：${lessonCategory || '未知'}
 
 学生疑问：${question}
 

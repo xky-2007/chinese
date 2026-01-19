@@ -120,7 +120,6 @@ export default function InClassModule() {
         body: JSON.stringify({
           lessonTitle: lesson.title,
           lessonAuthor: lesson.author,
-          lessonCategory: lesson.category,
         }),
       });
 
@@ -197,7 +196,6 @@ export default function InClassModule() {
         body: JSON.stringify({
           lessonTitle: selectedLesson.title,
           lessonAuthor: selectedLesson.author,
-          lessonCategory: selectedLesson.category,
           mode: 'list',
         }),
       });
@@ -234,7 +232,6 @@ export default function InClassModule() {
         body: JSON.stringify({
           lessonTitle: selectedLesson.title,
           lessonAuthor: selectedLesson.author,
-          lessonCategory: selectedLesson.category,
           characterName: character,
           mode: 'analyze',
         }),
@@ -400,7 +397,6 @@ export default function InClassModule() {
         body: JSON.stringify({
           lessonTitle: selectedLesson.title,
           lessonAuthor: selectedLesson.author,
-          lessonCategory: selectedLesson.category,
           question: question.text,
         }),
       });
@@ -464,7 +460,6 @@ export default function InClassModule() {
         body: JSON.stringify({
           lessonTitle: selectedLesson.title,
           lessonAuthor: selectedLesson.author,
-          lessonCategory: selectedLesson.category,
           markedTexts: markedTexts,
         }),
       });
@@ -591,7 +586,6 @@ export default function InClassModule() {
 
             {selectedLesson && (
               <div className="flex items-center gap-2">
-                <Badge variant="outline">{selectedLesson.category}</Badge>
                 <Badge variant="secondary">{selectedLesson.author}</Badge>
               </div>
             )}

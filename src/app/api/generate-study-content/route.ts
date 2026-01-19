@@ -4,7 +4,7 @@ import { LLMClient, Config } from 'coze-coding-dev-sdk';
 // 生成生字词和知识点
 export async function POST(req: NextRequest) {
   try {
-    const { lessonTitle, lessonAuthor, lessonCategory } = await req.json();
+    const { lessonTitle, lessonAuthor } = await req.json();
 
     // 验证输入
     if (!lessonTitle) {
@@ -49,7 +49,6 @@ export async function POST(req: NextRequest) {
 
 课文标题：${lessonTitle}
 作者：${lessonAuthor || '未知'}
-分类：${lessonCategory || '未知'}
 
 请严格按照格式要求生成。`;
 

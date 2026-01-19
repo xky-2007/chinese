@@ -166,7 +166,7 @@ ${JSON.stringify(testStatus, null, 2)}
           <RefreshCw className={`h-4 w-4 mr-2 ${loadingTest ? 'animate-spin' : ''}`} />
           测试 API
         </Button>
-        {!overallStatus === 'success' && (
+        {overallStatus === 'error' && (
           <Button onClick={copyErrorInfo} variant="outline">
             {copied ? (
               <Check className="h-4 w-4 mr-2" />

@@ -26,28 +26,39 @@ coze build
 coze start
 ```
 
-## AI 模型配置（部署必读）
+## AI 模型配置
 
-⚠️ **重要**：部署前必须配置 AI 模型的环境变量，否则 AI 功能将无法使用。
+### ⚠️ 重要提示
 
-### 环境变量配置
+**在当前沙箱环境中，AI 功能已经可以正常使用，无需配置环境变量。**
 
-在部署环境中设置以下环境变量：
+SDK 会在沙箱环境中自动使用内置配置。
+
+### 部署到生产环境
+
+如果部署到其他平台（Vercel、Docker、传统服务器等），可能需要配置环境变量。
+
+#### 快速诊断
+
+访问 `/diagnostics` 页面可以：
+- 检查 AI 配置状态
+- 测试 API 是否正常工作
+- 查看详细的错误信息和解决建议
+
+#### 配置环境变量
+
+在部署环境中设置：
 
 ```env
 COZE_API_KEY=your_api_key_here
 COZE_API_BASE_URL=https://api.coze.com
 ```
 
-### 配置检查
+#### 详细文档
 
-部署后，访问以下端点检查配置状态：
-
-```bash
-curl https://your-domain.com/api/ai-config-check
-```
-
-详细的配置指南和故障排除，请查看 [docs/ai-deployment-guide.md](./docs/ai-deployment-guide.md)。
+完整的配置指南、故障排除和调试技巧，请查看：
+- [AI 部署配置指南](docs/ai-deployment-guide.md)
+- [配置检查端点](/api/ai-config-check)
 
 ### 常见问题
 

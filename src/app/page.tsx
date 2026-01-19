@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { BookOpen, MessageSquare, CheckCircle2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { BookOpen, MessageSquare, CheckCircle2, Settings } from 'lucide-react';
 import BeforeClassModule from '@/components/modules/BeforeClassModule';
 import InClassModule from '@/components/modules/InClassModule';
 import AfterClassModule from '@/components/modules/AfterClassModule';
@@ -25,9 +26,12 @@ export default function Home() {
                 <p className="text-xs text-gray-500 dark:text-gray-400">课前 · 课中 · 课后全流程辅助</p>
               </div>
             </div>
-            <div className="text-sm text-gray-500 dark:text-gray-400">
-              让学习更高效
-            </div>
+            <Button variant="ghost" size="sm" asChild>
+              <a href="/diagnostics" className="flex items-center gap-2 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
+                <Settings className="h-4 w-4" />
+                <span className="hidden sm:inline">系统诊断</span>
+              </a>
+            </Button>
           </div>
         </div>
       </header>

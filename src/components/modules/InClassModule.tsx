@@ -66,6 +66,10 @@ export default function InClassModule() {
   const [isAnswering, setIsAnswering] = useState(false);
   const [noConfusionMessage, setNoConfusionMessage] = useState(false);
 
+  // 归纳板块相关状态
+  const [knowledgeSummary, setKnowledgeSummary] = useState('');
+  const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
+
   // 从本地存储加载课文列表
   useEffect(() => {
     const loadLessons = () => {
@@ -442,6 +446,97 @@ export default function InClassModule() {
     } finally {
       setIsAnswering(false);
     }
+  };
+
+  // 生成知识点归纳（流式输出）
+  const generateKnowledgeSummary = async () => {
+    if (!selectedLesson) return;
+
+    setIsGeneratingSummary(true);
+    setKnowledgeSummary('');
+
+    try {
+      const response = await fetch('/api/knowledge-summary', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          lessonTitle: selectedLesson.title,
+          lessonAuthor: selectedLesson.author,
+          lessonCategory: selectedLesson.category,
+          markedTexts: markedTexts,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('生成失败');
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+
+      if (!reader) {
+        throw new Error('无法读取响应');
+      }
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n');
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6);
+            if (data === '[DONE]') {
+              break;
+            }
+            try {
+              const parsed = JSON.parse(data);
+              if (parsed.content) {
+                setKnowledgeSummary((prev) => prev + parsed.content);
+              }
+            } catch (e) {
+              console.error('解析数据失败:', e);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error('生成知识点归纳失败:', error);
+      setKnowledgeSummary('生成失败，请稍后重试');
+    } finally {
+      setIsGeneratingSummary(false);
+    }
+  };
+
+  // 下载知识点归纳
+  const downloadKnowledgeSummary = () => {
+    if (!knowledgeSummary || !selectedLesson) return;
+
+    const lessonTitle = selectedLesson.title;
+    const author = selectedLesson.author;
+    const date = new Date().toLocaleDateString('zh-CN');
+
+    // 生成Markdown内容
+    let markdown = `# ${lessonTitle} - 知识点归纳\n\n`;
+    markdown += `**作者：** ${author}\n`;
+    markdown += `**日期：** ${date}\n\n`;
+    markdown += `---\n\n`;
+    markdown += knowledgeSummary;
+
+    // 创建Blob并下载
+    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${lessonTitle}-知识点归纳-${date}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -946,6 +1041,106 @@ export default function InClassModule() {
               </ScrollArea>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      {/* 归纳板块 */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5" />
+                归纳
+              </CardTitle>
+              <CardDescription>智能总结课文的核心知识点</CardDescription>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={downloadKnowledgeSummary}
+              disabled={!knowledgeSummary}
+              className="h-8"
+            >
+              <Download className="h-4 w-4 mr-1" />
+              下载
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* 生成知识点归纳按钮 */}
+          {selectedLesson && (
+            <Button
+              onClick={generateKnowledgeSummary}
+              disabled={isGeneratingSummary}
+              className="w-full"
+            >
+              {isGeneratingSummary ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  正在生成知识点归纳...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  生成知识点归纳
+                </>
+              )}
+            </Button>
+          )}
+
+          <Separator />
+
+          {/* 知识点归纳内容 */}
+          <ScrollArea className="h-[400px] rounded-md border p-4">
+            {isGeneratingSummary && !knowledgeSummary ? (
+              <div className="flex items-center justify-center h-full text-gray-400">
+                <Loader2 className="h-6 w-6 animate-spin mr-2" />
+                正在生成知识点归纳...
+              </div>
+            ) : knowledgeSummary ? (
+              <div className="prose prose-sm dark:prose-invert max-w-none">
+                {knowledgeSummary.split('\n').map((paragraph, index) => {
+                  if (paragraph.startsWith('## ')) {
+                    return (
+                      <h2 key={index} className="text-lg font-semibold mt-6 mb-3">
+                        {paragraph.replace('## ', '')}
+                      </h2>
+                    );
+                  } else if (paragraph.startsWith('### ')) {
+                    return (
+                      <h3 key={index} className="text-base font-semibold mt-4 mb-2">
+                        {paragraph.replace('### ', '')}
+                      </h3>
+                    );
+                  } else if (paragraph.startsWith('- ')) {
+                    return (
+                      <li key={index} className="ml-4 my-1">
+                        {paragraph.replace('- ', '')}
+                      </li>
+                    );
+                  } else if (paragraph.trim()) {
+                    return (
+                      <p key={index} className="my-2 text-gray-700 dark:text-gray-300 leading-relaxed">
+                        {paragraph}
+                      </p>
+                    );
+                  }
+                  return null;
+                })}
+              </div>
+            ) : selectedLesson ? (
+              <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                <Sparkles className="h-12 w-12 mb-2 opacity-50" />
+                <p className="text-sm">点击按钮生成知识点归纳</p>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                <BookOpen className="h-12 w-12 mb-2 opacity-50" />
+                <p className="text-sm">请先选择课文</p>
+              </div>
+            )}
+          </ScrollArea>
         </CardContent>
       </Card>
     </div>

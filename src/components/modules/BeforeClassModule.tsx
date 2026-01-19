@@ -73,30 +73,55 @@ export default function BeforeClassModule() {
           }),
         });
 
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
         const result = await response.json();
         
-        if (result.success) {
-          const category = result.data.category;
-          
-          const lesson = {
-            id: Date.now(),
-            title: newLesson.title,
-            author: newLesson.author,
-            category: category,
-            createdAt: new Date().toLocaleString(),
-          };
-          const updatedLessons = [...customLessons, lesson];
-          setCustomLessons(updatedLessons);
-          // 保存到 localStorage
-          localStorage.setItem('customLessons', JSON.stringify(updatedLessons));
-          setNewLesson({ title: '', author: '' });
-          setShowAddLesson(false);
+        let category = '现代文'; // 默认分类
+        
+        if (result.success && result.data && result.data.category) {
+          category = result.data.category;
         } else {
-          alert('分类检测失败，请重试');
+          console.warn('分类检测失败或返回无效数据，使用默认分类');
+          if (result.error) {
+            console.error('分类检测错误信息:', result.error);
+          }
         }
+        
+        const lesson = {
+          id: Date.now(),
+          title: newLesson.title,
+          author: newLesson.author,
+          category: category,
+          createdAt: new Date().toLocaleString(),
+        };
+        const updatedLessons = [...customLessons, lesson];
+        setCustomLessons(updatedLessons);
+        // 保存到 localStorage
+        localStorage.setItem('customLessons', JSON.stringify(updatedLessons));
+        setNewLesson({ title: '', author: '' });
+        setShowAddLesson(false);
       } catch (error) {
-        console.error('分类检测失败:', error);
-        alert('分类检测失败，请重试');
+        console.error('分类检测失败，使用默认分类:', error);
+        
+        // 即使失败也允许添加课文，使用默认分类
+        const lesson = {
+          id: Date.now(),
+          title: newLesson.title,
+          author: newLesson.author,
+          category: '现代文',
+          createdAt: new Date().toLocaleString(),
+        };
+        const updatedLessons = [...customLessons, lesson];
+        setCustomLessons(updatedLessons);
+        localStorage.setItem('customLessons', JSON.stringify(updatedLessons));
+        setNewLesson({ title: '', author: '' });
+        setShowAddLesson(false);
+        
+        // 提示用户使用了默认分类
+        alert(`添加成功！但由于分类检测失败，已使用默认分类"现代文"。您可以稍后重新添加以获取正确分类。`);
       } finally {
         setIsDetectingCategory(false);
       }

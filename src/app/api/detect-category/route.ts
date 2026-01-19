@@ -26,9 +26,14 @@ export async function POST(request: NextRequest) {
 - 说明文：以说明介绍为主的现代文章
 - 小说：小说作品的节选或完整作品
 
-请根据课文的标题和作者，只返回最准确的分类名称，不要包含任何其他解释或说明。`;
+重要提示：
+1. 只返回一个分类名称
+2. 返回的分类必须是上述列表中的一个
+3. 不要返回任何解释、说明或其他文字
+4. 不要使用 Markdown 格式
+5. 示例：杜甫《春望》 -> 诗词，朱自清《荷塘月色》 -> 散文`;
 
-    const userPrompt = `请判断课文《${lessonTitle}》（作者：${lessonAuthor}）的类别。`;
+    const userPrompt = `请判断课文《${lessonTitle}》（作者：${lessonAuthor}）的类别。只返回分类名称。`;
 
     const messages: Array<{ role: 'system' | 'user'; content: string }> = [
       { role: 'system', content: systemPrompt },
@@ -50,11 +55,30 @@ export async function POST(request: NextRequest) {
     }
 
     // 提取分类名称
-    const category = fullContent.trim() || '现代文';
+    let category = fullContent.trim();
+
+    console.log('LLM 原始返回内容:', fullContent);
+    console.log('提取的分类名称:', category);
+
+    // 如果内容为空，使用默认分类
+    if (!category) {
+      console.log('LLM 返回内容为空，使用默认分类');
+      category = '现代文';
+    }
+
+    // 清理可能包含的格式符号
+    category = category
+      .replace(/^#+\s*/, '')  // 移除 Markdown 标题符号
+      .replace(/\*\*/g, '')   // 移除加粗符号
+      .trim();
+
+    console.log('清理后的分类名称:', category);
 
     // 验证分类是否在有效列表中
     const validCategories = ['诗词', '散文', '古文', '现代文', '议论文', '说明文', '小说'];
     const finalCategory = validCategories.includes(category) ? category : '现代文';
+
+    console.log('最终使用的分类:', finalCategory);
 
     return NextResponse.json({
       success: true,
@@ -63,9 +87,17 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('分类检测失败:', error);
+    console.error('分类检测失败，详细错误信息:', error);
+    console.error('错误堆栈:', error instanceof Error ? error.stack : 'Unknown stack');
+
+    // 返回更详细的错误信息（仅在开发环境）
+    const isDev = process.env.NODE_ENV === 'development';
     return NextResponse.json(
-      { success: false, error: '分类检测失败' },
+      { 
+        success: false, 
+        error: '分类检测失败',
+        details: isDev ? error instanceof Error ? error.message : String(error) : undefined
+      },
       { status: 500 }
     );
   }

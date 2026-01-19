@@ -70,6 +70,7 @@ export default function AfterClassModule() {
   const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
   const [showAnswers, setShowAnswers] = useState<{ [key: number]: boolean }>({});
   const [showAllAnswers, setShowAllAnswers] = useState(false);
+  const [isLoadingMistakes, setIsLoadingMistakes] = useState(false);
 
   // 从本地存储加载课文列表
   useEffect(() => {
@@ -89,6 +90,30 @@ export default function AfterClassModule() {
       setSelectedLesson(lesson);
     }
   }, []);
+
+  // 加载错题列表
+  useEffect(() => {
+    const loadMistakes = async () => {
+      if (selectedLesson) {
+        setIsLoadingMistakes(true);
+        try {
+          const response = await fetch(`/api/review?lessonId=${selectedLesson.id}`);
+          if (response.ok) {
+            const data = await response.json();
+            setMistakes(data.mistakes || []);
+          }
+        } catch (error) {
+          console.error('加载错题失败:', error);
+        } finally {
+          setIsLoadingMistakes(false);
+        }
+      } else {
+        setMistakes([]);
+      }
+    };
+
+    loadMistakes();
+  }, [selectedLesson]);
 
   // 刷新课文列表
   const refreshLessons = () => {
@@ -191,33 +216,92 @@ export default function AfterClassModule() {
 
   const progress = (completedTasks.size / REVIEW_TASKS.length) * 100;
 
-  const addMistake = () => {
-    if (newMistake.question.trim() && newMistake.answer.trim() && newMistake.type) {
+  const addMistake = async () => {
+    if (newMistake.question.trim() && newMistake.answer.trim() && newMistake.type && selectedLesson) {
       const type = ERROR_TYPES.find(t => t.id === newMistake.type);
-      setMistakes([
-        ...mistakes,
-        {
-          id: Date.now(),
-          question: newMistake.question,
-          answer: newMistake.answer,
-          type: type?.name,
-          color: type?.color,
-          date: new Date().toLocaleDateString(),
-          reviewed: false,
-        },
-      ]);
-      setNewMistake({ question: '', answer: '', type: '' });
+      try {
+        const response = await fetch('/api/review', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            type: 'mistake',
+            lessonId: selectedLesson.id,
+            lessonTitle: selectedLesson.title,
+            question: newMistake.question,
+            answer: newMistake.answer,
+            category: type?.name,
+          }),
+        });
+
+        if (response.ok) {
+          const result = await response.json();
+          setMistakes([
+            ...mistakes,
+            {
+              id: result.id,
+              question: newMistake.question,
+              answer: newMistake.answer,
+              type: type?.name,
+              color: type?.color,
+              date: new Date().toLocaleDateString(),
+              reviewed: false,
+            },
+          ]);
+          setNewMistake({ question: '', answer: '', type: '' });
+        } else {
+          console.error('添加错题失败');
+        }
+      } catch (error) {
+        console.error('添加错题失败:', error);
+      }
     }
   };
 
-  const deleteMistake = (id: number) => {
-    setMistakes(mistakes.filter(m => m.id !== id));
+  const deleteMistake = async (id: number) => {
+    try {
+      const response = await fetch(`/api/review?id=${id}&type=mistake`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        setMistakes(mistakes.filter(m => m.id !== id));
+      } else {
+        console.error('删除错题失败');
+      }
+    } catch (error) {
+      console.error('删除错题失败:', error);
+    }
   };
 
-  const toggleReviewed = (id: number) => {
-    setMistakes(
-      mistakes.map(m => (m.id === id ? { ...m, reviewed: !m.reviewed } : m))
-    );
+  const toggleReviewed = async (id: number) => {
+    try {
+      const mistake = mistakes.find(m => m.id === id);
+      if (!mistake) return;
+
+      const response = await fetch('/api/review', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          id: id,
+          type: 'mistake',
+          reviewed: !mistake.reviewed,
+        }),
+      });
+
+      if (response.ok) {
+        setMistakes(
+          mistakes.map(m => (m.id === id ? { ...m, reviewed: !m.reviewed } : m))
+        );
+      } else {
+        console.error('更新错题状态失败');
+      }
+    } catch (error) {
+      console.error('更新错题状态失败:', error);
+    }
   };
 
   // 切换显示答案
@@ -795,19 +879,29 @@ export default function AfterClassModule() {
           <CardDescription>记录错题，及时复习巩固</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {!selectedLesson && (
+            <div className="p-3 rounded-lg bg-yellow-50 border border-yellow-200 dark:bg-yellow-950/30 dark:border-yellow-900">
+              <div className="flex items-center gap-2 text-yellow-700 dark:text-yellow-400">
+                <HelpCircle className="h-4 w-4" />
+                <span className="text-sm">请先选择课文才能添加错题</span>
+              </div>
+            </div>
+          )}
           <div className="space-y-2">
             <Input
               placeholder="题目..."
               value={newMistake.question}
               onChange={(e) => setNewMistake({ ...newMistake, question: e.target.value })}
+              disabled={!selectedLesson}
             />
             <Textarea
               placeholder="正确答案..."
               value={newMistake.answer}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNewMistake({ ...newMistake, answer: e.target.value })}
               rows={2}
+              disabled={!selectedLesson}
             />
-            <Select value={newMistake.type} onValueChange={setSelectedType}>
+            <Select value={newMistake.type} onValueChange={setSelectedType} disabled={!selectedLesson}>
               <SelectTrigger>
                 <SelectValue placeholder="选择分类" />
               </SelectTrigger>
@@ -819,8 +913,8 @@ export default function AfterClassModule() {
                 ))}
               </SelectContent>
             </Select>
-            <Button onClick={addMistake} className="w-full" disabled={!newMistake.question.trim() || !newMistake.answer.trim() || !newMistake.type}>
-              添加错题
+            <Button onClick={addMistake} className="w-full" disabled={!newMistake.question.trim() || !newMistake.answer.trim() || !newMistake.type || !selectedLesson}>
+              {selectedLesson ? '添加错题' : '请先选择课文'}
             </Button>
           </div>
 
@@ -828,7 +922,12 @@ export default function AfterClassModule() {
 
           <ScrollArea className="h-[350px]">
             <div className="space-y-3 pr-4">
-              {mistakes.length === 0 ? (
+              {isLoadingMistakes ? (
+                <div className="flex flex-col items-center justify-center py-8 text-gray-400">
+                  <Loader2 className="h-6 w-6 animate-spin mb-2" />
+                  <p className="text-sm">加载中...</p>
+                </div>
+              ) : mistakes.length === 0 ? (
                 <div className="text-center py-8 text-gray-400 text-sm">
                   暂无错题记录
                 </div>

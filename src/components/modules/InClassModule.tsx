@@ -30,6 +30,7 @@ import {
   ChevronRight,
   HelpCircle,
   Lightbulb,
+  Download,
 } from 'lucide-react';
 
 // 知识点分类
@@ -301,6 +302,54 @@ export default function InClassModule() {
     setMarkedTexts(markedTexts.filter(m => m.id !== id));
   };
 
+  // 下载重点标记内容
+  const downloadMarkedTexts = () => {
+    if (markedTexts.length === 0 || !selectedLesson) return;
+
+    const lessonTitle = selectedLesson.title;
+    const author = selectedLesson.author;
+    const date = new Date().toLocaleDateString('zh-CN');
+
+    // 按照分类组织内容
+    const groupedByType = markedTexts.reduce((acc, item) => {
+      if (!acc[item.type]) {
+        acc[item.type] = [];
+      }
+      acc[item.type].push(item);
+      return acc;
+    }, {} as Record<string, any[]>);
+
+    // 生成Markdown内容
+    let markdown = `# ${lessonTitle} - 重点标记\n\n`;
+    markdown += `**作者：** ${author}\n`;
+    markdown += `**日期：** ${date}\n\n`;
+    markdown += `---\n\n`;
+
+    // 按分类输出
+    KNOWLEDGE_TYPES.forEach((knowledgeType) => {
+      const items = groupedByType[knowledgeType.name];
+      if (items && items.length > 0) {
+        markdown += `## ${knowledgeType.name}\n\n`;
+        items.forEach((item: any, index: number) => {
+          markdown += `${index + 1}. ${item.text}\n`;
+          markdown += `   *标记时间：${item.time}*\n\n`;
+        });
+        markdown += `---\n\n`;
+      }
+    });
+
+    // 创建Blob并下载
+    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${lessonTitle}-重点标记-${date}.md`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   // 刷新预习疑问
   const refreshQuestions = () => {
     const storedQuestions = localStorage.getItem('previewQuestions');
@@ -526,11 +575,25 @@ export default function InClassModule() {
         {/* 重点标记区 */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Star className="h-5 w-5" />
-              重点标记
-            </CardTitle>
-            <CardDescription>标记重点内容并分类</CardDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Star className="h-5 w-5" />
+                  重点标记
+                </CardTitle>
+                <CardDescription>标记重点内容并分类</CardDescription>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={downloadMarkedTexts}
+                disabled={markedTexts.length === 0}
+                className="h-8"
+              >
+                <Download className="h-4 w-4 mr-1" />
+                下载
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex gap-2">

@@ -259,6 +259,11 @@ export default function AfterClassModule() {
         explanation: ''
       };
 
+      let isInExplanation = false;
+      let isInReferenceAnswer = false;
+      let explanationLines: string[] = [];
+      let refAnswerLines: string[] = [];
+
       lines.forEach(line => {
         // 解析题型
         const typeMatch = line.match(/【题型】(.+?)（(\d+)分）\*\*/);
@@ -274,14 +279,14 @@ export default function AfterClassModule() {
         }
 
         // 解析题干
-        const stemMatch = line.match(/【题干】(.+)/);
+        const stemMatch = line.match(/\*\*【题干】\*\*\s*(.+)/);
         if (stemMatch) {
           question.stem = stemMatch[1].trim();
         }
 
-        // 解析选项
-        const optionMatch = line.match(/^([A-D])\.(.+)$/);
-        if (optionMatch) {
+        // 解析选项（支持 A. 或 A. 开头的格式）
+        const optionMatch = line.match(/^([A-D])[.、]\s*(.+)$/);
+        if (optionMatch && !line.includes('【') && !isInExplanation && !isInReferenceAnswer) {
           question.options.push({
             letter: optionMatch[1],
             content: optionMatch[2].trim()
@@ -289,22 +294,53 @@ export default function AfterClassModule() {
         }
 
         // 解析答案（选择题）
-        const answerMatch = line.match(/【答案】\s*([A-D])\*\*/);
+        const answerMatch = line.match(/\*\*【答案】\*\*\s*([A-D])/);
         if (answerMatch) {
           question.answer = answerMatch[1];
         }
 
-        // 解析参考答案（简答题）
-        const refMatch = line.match(/【参考答案】(.+)/);
-        if (refMatch) {
-          question.referenceAnswer = refMatch[1].trim();
+        // 解析参考答案（简答题）- 开始标记
+        if (line.includes('【参考答案】')) {
+          isInReferenceAnswer = true;
+          const content = line.replace(/\*\*【参考答案】\*\*/, '').trim();
+          if (content) {
+            refAnswerLines.push(content);
+          }
+          return;
         }
 
-        // 解析解析
-        if (line.startsWith('【解析】')) {
-          question.explanation = line.replace('【解析】', '').trim();
+        // 解析参考答案内容
+        if (isInReferenceAnswer && !line.includes('【解析】')) {
+          refAnswerLines.push(line.trim());
+          return;
+        }
+
+        // 解析解析 - 开始标记
+        if (line.includes('【解析】')) {
+          isInReferenceAnswer = false;
+          isInExplanation = true;
+          const content = line.replace(/\*\*【解析】\*\*/, '').trim();
+          if (content) {
+            explanationLines.push(content);
+          }
+          return;
+        }
+
+        // 解析解析内容
+        if (isInExplanation) {
+          explanationLines.push(line.trim());
         }
       });
+
+      // 组合参考答案
+      if (refAnswerLines.length > 0) {
+        question.referenceAnswer = refAnswerLines.join('\n');
+      }
+
+      // 组合解析
+      if (explanationLines.length > 0) {
+        question.explanation = explanationLines.join('\n');
+      }
 
       return question;
     });

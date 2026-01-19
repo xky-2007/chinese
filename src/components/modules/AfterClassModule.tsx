@@ -48,20 +48,10 @@ const REVIEW_TASKS = [
   { id: '5', text: '预习下一课内容', completed: false },
 ];
 
-// 错题分类
-const ERROR_TYPES = [
-  { id: '1', name: '文言文翻译', color: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400' },
-  { id: '2', name: '阅读理解', color: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400' },
-  { id: '3', name: '作文表达', color: 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400' },
-  { id: '4', name: '基础知识', color: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-400' },
-  { id: '5', name: '诗词鉴赏', color: 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-400' },
-];
-
 export default function AfterClassModule() {
   const [completedTasks, setCompletedTasks] = useState<Set<string>>(new Set());
   const [mistakes, setMistakes] = useState<any[]>([]);
-  const [newMistake, setNewMistake] = useState({ question: '', answer: '', type: '' });
-  const [selectedType, setSelectedType] = useState('');
+  const [newMistake, setNewMistake] = useState({ question: '', answer: '' });
 
   // 课文选择和阅读理解题相关状态
   const [customLessons, setCustomLessons] = useState<any[]>([]);
@@ -217,8 +207,7 @@ export default function AfterClassModule() {
   const progress = (completedTasks.size / REVIEW_TASKS.length) * 100;
 
   const addMistake = async () => {
-    if (newMistake.question.trim() && newMistake.answer.trim() && newMistake.type && selectedLesson) {
-      const type = ERROR_TYPES.find(t => t.id === newMistake.type);
+    if (newMistake.question.trim() && newMistake.answer.trim() && selectedLesson) {
       try {
         const response = await fetch('/api/review', {
           method: 'POST',
@@ -231,7 +220,6 @@ export default function AfterClassModule() {
             lessonTitle: selectedLesson.title,
             question: newMistake.question,
             answer: newMistake.answer,
-            category: type?.name,
           }),
         });
 
@@ -243,13 +231,11 @@ export default function AfterClassModule() {
               id: result.id,
               question: newMistake.question,
               answer: newMistake.answer,
-              type: type?.name,
-              color: type?.color,
               date: new Date().toLocaleDateString(),
               reviewed: false,
             },
           ]);
-          setNewMistake({ question: '', answer: '', type: '' });
+          setNewMistake({ question: '', answer: '' });
         } else {
           console.error('添加错题失败');
         }
@@ -901,19 +887,7 @@ export default function AfterClassModule() {
               rows={2}
               disabled={!selectedLesson}
             />
-            <Select value={newMistake.type} onValueChange={setSelectedType} disabled={!selectedLesson}>
-              <SelectTrigger>
-                <SelectValue placeholder="选择分类" />
-              </SelectTrigger>
-              <SelectContent>
-                {ERROR_TYPES.map((type) => (
-                  <SelectItem key={type.id} value={type.id}>
-                    {type.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button onClick={addMistake} className="w-full" disabled={!newMistake.question.trim() || !newMistake.answer.trim() || !newMistake.type || !selectedLesson}>
+            <Button onClick={addMistake} className="w-full" disabled={!newMistake.question.trim() || !newMistake.answer.trim() || !selectedLesson}>
               {selectedLesson ? '添加错题' : '请先选择课文'}
             </Button>
           </div>
@@ -941,31 +915,28 @@ export default function AfterClassModule() {
                         : 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <Badge className={mistake.color}>{mistake.type}</Badge>
-                      <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => toggleReviewed(mistake.id)}
-                          className="h-6 w-6 p-0"
-                          title={mistake.reviewed ? '标记为未复习' : '标记为已复习'}
-                        >
-                          {mistake.reviewed ? (
-                            <CircleCheck className="h-3 w-3 text-green-600" />
-                          ) : (
-                            <CircleX className="h-3 w-3 text-red-600" />
-                          )}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => deleteMistake(mistake.id)}
-                          className="h-6 w-6 p-0 text-red-500 hover:bg-red-50"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
+                    <div className="flex items-start justify-end gap-2 mb-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => toggleReviewed(mistake.id)}
+                        className="h-6 w-6 p-0"
+                        title={mistake.reviewed ? '标记为未复习' : '标记为已复习'}
+                      >
+                        {mistake.reviewed ? (
+                          <CircleCheck className="h-3 w-3 text-green-600" />
+                        ) : (
+                          <CircleX className="h-3 w-3 text-red-600" />
+                        )}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => deleteMistake(mistake.id)}
+                        className="h-6 w-6 p-0 text-red-500 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
                     </div>
                     <p className="text-sm font-medium mb-1">{mistake.question}</p>
                     <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">

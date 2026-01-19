@@ -311,18 +311,23 @@ export default function InClassModule() {
     }
   };
 
-  // 标记没有疑惑
-  const handleNoConfusion = () => {
+  // 标记单个疑问已解决
+  const handleQuestionSolved = (questionId: number) => {
+    const updatedQuestions = previewQuestions.filter(q => q.id !== questionId);
+    setPreviewQuestions(updatedQuestions);
+    localStorage.setItem('previewQuestions', JSON.stringify(updatedQuestions));
+
+    // 如果删除的是当前选中的疑问，清空解答区域
+    if (selectedQuestion?.id === questionId) {
+      setSelectedQuestion(null);
+      setQuestionAnswer('');
+    }
+
+    // 显示成功提示
     setNoConfusionMessage(true);
-    // 清空预习疑问
-    localStorage.removeItem('previewQuestions');
-    setPreviewQuestions([]);
-    setSelectedQuestion(null);
-    setQuestionAnswer('');
-    // 3秒后隐藏消息
     setTimeout(() => {
       setNoConfusionMessage(false);
-    }, 3000);
+    }, 2000);
   };
 
   // 解答疑问（流式输出）
@@ -734,39 +739,27 @@ export default function InClassModule() {
             <div className="text-sm text-gray-600 dark:text-gray-400">
               {previewQuestions.length > 0 ? `共有 ${previewQuestions.length} 个疑问` : '暂无预习疑问'}
             </div>
-            <div className="flex items-center gap-2">
-              {previewQuestions.length > 0 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleNoConfusion}
-                  className="h-8 px-3 text-green-600 border-green-200 hover:bg-green-50 hover:border-green-300 dark:text-green-400 dark:border-green-900 dark:hover:bg-green-950/30"
-                >
-                  没有疑惑
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={refreshQuestions}
-                className="h-8 px-2"
-                title="刷新疑问列表"
-              >
-                <RefreshCw className="h-4 w-4" />
-              </Button>
-            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={refreshQuestions}
+              className="h-8 px-2"
+              title="刷新疑问列表"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </Button>
           </div>
 
-          {/* 没有疑惑的提示消息 */}
+          {/* 已解决提示消息 */}
           {noConfusionMessage && (
-            <div className="p-3 rounded-lg bg-green-50 border border-green-200 dark:bg-green-950/30 dark:border-green-900">
+            <div className="p-2 rounded-lg bg-green-50 border border-green-200 dark:bg-green-950/30 dark:border-green-900">
               <div className="flex items-center gap-2 text-green-700 dark:text-green-400">
-                <div className="h-5 w-5 rounded-full bg-green-200 dark:bg-green-900 flex items-center justify-center">
-                  <svg className="h-3 w-3 text-green-700 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <div className="h-4 w-4 rounded-full bg-green-200 dark:bg-green-900 flex items-center justify-center">
+                  <svg className="h-2.5 w-2.5 text-green-700 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <span className="text-sm font-medium">太棒了！你已经掌握了这些知识，继续保持！</span>
+                <span className="text-xs font-medium">已标记为已解决</span>
               </div>
             </div>
           )}
@@ -781,31 +774,42 @@ export default function InClassModule() {
                   <HelpCircle className="h-8 w-8 mb-2 opacity-50" />
                   <p className="text-sm">暂无预习疑问</p>
                   <p className="text-xs mt-1">请先在课前模块添加疑问</p>
-                  {!noConfusionMessage && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleNoConfusion}
-                      className="mt-3 h-8 px-3 text-green-600 border-green-200 hover:bg-green-50 hover:border-green-300 dark:text-green-400 dark:border-green-900 dark:hover:bg-green-950/30"
-                    >
-                      没有疑惑
-                    </Button>
-                  )}
                 </div>
               ) : (
                 previewQuestions.map((question) => (
                   <div
                     key={question.id}
-                    className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                    className={`p-3 rounded-lg border transition-colors ${
                       selectedQuestion?.id === question.id
                         ? 'bg-blue-50 dark:bg-blue-950/30 border-blue-300 dark:border-blue-700'
                         : 'bg-yellow-50 dark:bg-yellow-950/30 border-yellow-200 dark:border-yellow-900 hover:border-yellow-300 dark:hover:border-yellow-700'
                     }`}
-                    onClick={() => answerQuestion(question)}
                   >
                     <div className="flex items-start gap-2">
-                      <HelpCircle className="h-4 w-4 flex-shrink-0 mt-0.5 text-yellow-600 dark:text-yellow-400" />
-                      <div className="flex-1 min-w-0">
+                      {/* 没有疑惑按钮 */}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleQuestionSolved(question.id);
+                        }}
+                        className="h-6 w-6 p-0 flex-shrink-0 mt-0.5 text-green-600 hover:bg-green-100 hover:text-green-700 dark:text-green-400 dark:hover:bg-green-950/30"
+                        title="标记为没有疑惑"
+                      >
+                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                        </svg>
+                      </Button>
+
+                      <HelpCircle
+                        className="h-4 w-4 flex-shrink-0 mt-0.5 text-yellow-600 dark:text-yellow-400 cursor-pointer"
+                        onClick={() => answerQuestion(question)}
+                      />
+                      <div
+                        className="flex-1 min-w-0 cursor-pointer"
+                        onClick={() => answerQuestion(question)}
+                      >
                         <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 line-clamp-2">
                           {question.text}
                         </p>

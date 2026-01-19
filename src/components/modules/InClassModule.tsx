@@ -17,7 +17,6 @@ import {
 import {
   BookOpen,
   Star,
-  MessageSquare,
   Send,
   Trash2,
   Tag,
@@ -26,6 +25,9 @@ import {
   Sparkles,
   History,
   RefreshCw,
+  Users,
+  User,
+  ChevronRight,
 } from 'lucide-react';
 
 // 知识点分类
@@ -44,10 +46,15 @@ export default function InClassModule() {
   const [isGenerating, setIsGenerating] = useState(false);
 
   const [markedTexts, setMarkedTexts] = useState<any[]>([]);
-  const [qaList, setQAList] = useState<any[]>([]);
-  const [newQuestion, setNewQuestion] = useState('');
   const [selectedType, setSelectedType] = useState('');
   const [highlightText, setHighlightText] = useState('');
+
+  // 人物形象分析相关状态
+  const [characters, setCharacters] = useState<string[]>([]);
+  const [selectedCharacter, setSelectedCharacter] = useState<string>('');
+  const [characterAnalysis, setCharacterAnalysis] = useState('');
+  const [isGeneratingCharacters, setIsGeneratingCharacters] = useState(false);
+  const [isAnalyzingCharacter, setIsAnalyzingCharacter] = useState(false);
 
   // 从本地存储加载课文列表
   useEffect(() => {
@@ -76,16 +83,6 @@ export default function InClassModule() {
       setCustomLessons(JSON.parse(storedLessons));
     } else {
       setCustomLessons([]);
-    }
-  };
-
-  // 保存课文选择
-  const handleSelectLesson = (lessonId: string) => {
-    const lesson = customLessons.find(l => l.id === parseInt(lessonId));
-    if (lesson) {
-      setSelectedLesson(lesson);
-      localStorage.setItem('selectedLesson', JSON.stringify(lesson));
-      generateAuthorBackground(lesson);
     }
   };
 
@@ -150,6 +147,122 @@ export default function InClassModule() {
     }
   };
 
+  // 保存课文选择
+  const handleSelectLesson = (lessonId: string) => {
+    const lesson = customLessons.find(l => l.id === parseInt(lessonId));
+    if (lesson) {
+      setSelectedLesson(lesson);
+      localStorage.setItem('selectedLesson', JSON.stringify(lesson));
+      generateAuthorBackground(lesson);
+      // 清空之前的人物分析
+      setCharacters([]);
+      setSelectedCharacter('');
+      setCharacterAnalysis('');
+    }
+  };
+
+  // 生成人物列表
+  const generateCharacterList = async () => {
+    if (!selectedLesson) return;
+
+    setIsGeneratingCharacters(true);
+    setCharacters([]);
+
+    try {
+      const response = await fetch('/api/character-analysis', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          lessonTitle: selectedLesson.title,
+          lessonAuthor: selectedLesson.author,
+          lessonCategory: selectedLesson.category,
+          mode: 'list',
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success && result.data.characters.length > 0) {
+        setCharacters(result.data.characters);
+      } else {
+        setCharacters([]);
+      }
+    } catch (error) {
+      console.error('生成人物列表失败:', error);
+      setCharacters([]);
+    } finally {
+      setIsGeneratingCharacters(false);
+    }
+  };
+
+  // 分析人物形象（流式输出）
+  const analyzeCharacter = async (character: string) => {
+    if (!selectedLesson) return;
+
+    setSelectedCharacter(character);
+    setIsAnalyzingCharacter(true);
+    setCharacterAnalysis('');
+
+    try {
+      const response = await fetch('/api/character-analysis', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          lessonTitle: selectedLesson.title,
+          lessonAuthor: selectedLesson.author,
+          lessonCategory: selectedLesson.category,
+          characterName: character,
+          mode: 'analyze',
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('分析失败');
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+
+      if (!reader) {
+        throw new Error('无法读取响应');
+      }
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n');
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6);
+            if (data === '[DONE]') {
+              break;
+            }
+            try {
+              const parsed = JSON.parse(data);
+              if (parsed.content) {
+                setCharacterAnalysis((prev) => prev + parsed.content);
+              }
+            } catch (e) {
+              console.error('解析数据失败:', e);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error('分析人物形象失败:', error);
+      setCharacterAnalysis('分析失败，请稍后重试');
+    } finally {
+      setIsAnalyzingCharacter(false);
+    }
+  };
+
   // 添加重点标记
   const addMarkedText = () => {
     if (highlightText.trim() && selectedType) {
@@ -171,39 +284,6 @@ export default function InClassModule() {
 
   const deleteMarkedText = (id: number) => {
     setMarkedTexts(markedTexts.filter(m => m.id !== id));
-  };
-
-  // 问答功能
-  const submitQuestion = () => {
-    if (newQuestion.trim()) {
-      setQAList([
-        ...qaList,
-        {
-          id: Date.now(),
-          question: newQuestion,
-          answers: [],
-          time: new Date().toLocaleString(),
-        },
-      ]);
-      setNewQuestion('');
-    }
-  };
-
-  const addAnswer = (qaId: number, answer: string) => {
-    if (answer.trim()) {
-      setQAList(qaList.map(qa =>
-        qa.id === qaId
-          ? {
-              ...qa,
-              answers: [...qa.answers, { text: answer, time: new Date().toLocaleTimeString() }],
-            }
-          : qa
-      ));
-    }
-  };
-
-  const deleteQA = (id: number) => {
-    setQAList(qaList.filter(qa => qa.id !== id));
   };
 
   return (
@@ -287,7 +367,7 @@ export default function InClassModule() {
             )}
 
             {/* 作者创作背景内容 */}
-            <ScrollArea className="h-[400px] rounded-md border p-4">
+            <ScrollArea className="h-[300px] rounded-md border p-4">
               {isGenerating && !authorBackground ? (
                 <div className="flex items-center justify-center h-full text-gray-400">
                   <Loader2 className="h-6 w-6 animate-spin mr-2" />
@@ -368,7 +448,7 @@ export default function InClassModule() {
               </Button>
             </div>
 
-            <ScrollArea className="h-[200px] rounded-md border p-4">
+            <ScrollArea className="h-[150px] rounded-md border p-4">
               <div className="space-y-3">
                 {markedTexts.length === 0 ? (
                   <div className="text-center py-8 text-gray-400 text-sm">
@@ -405,85 +485,132 @@ export default function InClassModule() {
         </Card>
       </div>
 
-      {/* 右侧：互动问答 */}
+      {/* 右侧：人物形象分析 */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <MessageSquare className="h-5 w-5" />
-            互动问答
+            <Users className="h-5 w-5" />
+            人物形象分析
           </CardTitle>
-          <CardDescription>记录课堂讨论和问题解答</CardDescription>
+          <CardDescription>分析课文中的人物形象，深入理解角色</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex gap-2">
-            <Input
-              placeholder="输入问题..."
-              value={newQuestion}
-              onChange={(e) => setNewQuestion(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && submitQuestion()}
-            />
-            <Button onClick={submitQuestion} disabled={!newQuestion.trim()}>
-              <Send className="h-4 w-4" />
-            </Button>
-          </div>
-
-          <ScrollArea className="h-[700px] rounded-md border p-4">
-            <div className="space-y-4">
-              {qaList.length === 0 ? (
-                <div className="text-center py-8 text-gray-400 text-sm">
-                  暂无问答记录
-                </div>
+          {/* 生成人物列表按钮 */}
+          {selectedLesson && (
+            <Button
+              onClick={generateCharacterList}
+              disabled={isGeneratingCharacters}
+              className="w-full"
+              variant="outline"
+            >
+              {isGeneratingCharacters ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  正在获取人物列表...
+                </>
               ) : (
-                qaList.map((qa) => (
-                  <div key={qa.id} className="p-4 rounded-lg border bg-gray-50 dark:bg-gray-800">
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <Badge variant="outline" className="text-xs">问题</Badge>
-                          <span className="text-xs text-gray-400">{qa.time}</span>
-                        </div>
-                        <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                          {qa.question}
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => deleteQA(qa.id)}
-                        className="h-6 w-6 p-0 text-red-500 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-
-                    <div className="space-y-2 mt-3">
-                      {qa.answers.map((answer: any, idx: number) => (
-                        <div key={idx} className="pl-4 border-l-2 border-blue-500">
-                          <div className="flex items-center gap-2 mb-1">
-                            <Badge className="bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400 text-xs">
-                              解答
-                            </Badge>
-                            <span className="text-xs text-gray-400">{answer.time}</span>
-                          </div>
-                          <p className="text-sm text-gray-700 dark:text-gray-300">{answer.text}</p>
-                        </div>
-                      ))}
-                    </div>
-
-                    <Input
-                      placeholder="添加解答..."
-                      className="mt-3"
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          addAnswer(qa.id, e.currentTarget.value);
-                          e.currentTarget.value = '';
-                        }
-                      }}
-                    />
-                  </div>
-                ))
+                <>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  获取人物列表
+                </>
               )}
-            </div>
+            </Button>
+          )}
+
+          {characters.length > 0 && (
+            <>
+              <Separator />
+              {/* 人物列表 */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <User className="h-4 w-4" />
+                  点击人物查看分析
+                </div>
+                <ScrollArea className="h-[200px] rounded-md border p-2">
+                  <div className="grid gap-2">
+                    {characters.map((character, index) => (
+                      <Button
+                        key={index}
+                        variant={selectedCharacter === character ? 'default' : 'outline'}
+                        className="w-full justify-start h-auto py-3 px-4"
+                        onClick={() => analyzeCharacter(character)}
+                        disabled={isAnalyzingCharacter}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4" />
+                            <span>{character}</span>
+                          </div>
+                          {selectedCharacter === character ? (
+                            <ChevronRight className="h-4 w-4" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4 opacity-0" />
+                          )}
+                        </div>
+                      </Button>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </div>
+            </>
+          )}
+
+          {characters.length > 0 && <Separator />}
+
+          {/* 人物形象分析内容 */}
+          <ScrollArea className="h-[450px] rounded-md border p-4">
+            {isAnalyzingCharacter && !characterAnalysis ? (
+              <div className="flex items-center justify-center h-full text-gray-400">
+                <Loader2 className="h-6 w-6 animate-spin mr-2" />
+                正在分析人物形象...
+              </div>
+            ) : characterAnalysis ? (
+              <div className="prose prose-sm dark:prose-invert max-w-none">
+                {characterAnalysis.split('\n').map((paragraph, index) => {
+                  if (paragraph.startsWith('## ')) {
+                    return (
+                      <h2 key={index} className="text-lg font-semibold mt-6 mb-3">
+                        {paragraph.replace('## ', '')}
+                      </h2>
+                    );
+                  } else if (paragraph.startsWith('### ')) {
+                    return (
+                      <h3 key={index} className="text-base font-semibold mt-4 mb-2">
+                        {paragraph.replace('### ', '')}
+                      </h3>
+                    );
+                  } else if (paragraph.startsWith('- ')) {
+                    return (
+                      <li key={index} className="ml-4 my-1">
+                        {paragraph.replace('- ', '')}
+                      </li>
+                    );
+                  } else if (paragraph.trim()) {
+                    return (
+                      <p key={index} className="my-2 text-gray-700 dark:text-gray-300 leading-relaxed">
+                        {paragraph}
+                      </p>
+                    );
+                  }
+                  return null;
+                })}
+              </div>
+            ) : characters.length > 0 ? (
+              <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                <User className="h-12 w-12 mb-2 opacity-50" />
+                <p className="text-sm">点击上方人物查看形象分析</p>
+              </div>
+            ) : selectedLesson ? (
+              <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                <Users className="h-12 w-12 mb-2 opacity-50" />
+                <p className="text-sm">点击"获取人物列表"开始分析</p>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                <BookOpen className="h-12 w-12 mb-2 opacity-50" />
+                <p className="text-sm">请先选择课文</p>
+              </div>
+            )}
           </ScrollArea>
         </CardContent>
       </Card>

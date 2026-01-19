@@ -240,6 +240,76 @@ export default function AfterClassModule() {
     }
   };
 
+  // 解析题目内容
+  const parseQuestions = (content: string) => {
+    // 按分隔线分割成多个题目
+    const questions = content.split('---').filter(q => q.trim());
+
+    return questions.map((q, index) => {
+      const lines = q.split('\n').filter(line => line.trim());
+      let question: any = {
+        id: index + 1,
+        type: '',
+        abilityLevel: '',
+        points: 0,
+        stem: '',
+        options: [],
+        answer: '',
+        referenceAnswer: '',
+        explanation: ''
+      };
+
+      lines.forEach(line => {
+        // 解析题型
+        const typeMatch = line.match(/【题型】(.+?)（(\d+)分）\*\*/);
+        if (typeMatch) {
+          question.type = typeMatch[1];
+          question.points = parseInt(typeMatch[2]);
+        }
+
+        // 解析能力层级
+        const levelMatch = line.match(/【能力层级】(.+?)\*\*/);
+        if (levelMatch) {
+          question.abilityLevel = levelMatch[1];
+        }
+
+        // 解析题干
+        const stemMatch = line.match(/【题干】(.+)/);
+        if (stemMatch) {
+          question.stem = stemMatch[1].trim();
+        }
+
+        // 解析选项
+        const optionMatch = line.match(/^([A-D])\.(.+)$/);
+        if (optionMatch) {
+          question.options.push({
+            letter: optionMatch[1],
+            content: optionMatch[2].trim()
+          });
+        }
+
+        // 解析答案（选择题）
+        const answerMatch = line.match(/【答案】\s*([A-D])\*\*/);
+        if (answerMatch) {
+          question.answer = answerMatch[1];
+        }
+
+        // 解析参考答案（简答题）
+        const refMatch = line.match(/【参考答案】(.+)/);
+        if (refMatch) {
+          question.referenceAnswer = refMatch[1].trim();
+        }
+
+        // 解析解析
+        if (line.startsWith('【解析】')) {
+          question.explanation = line.replace('【解析】', '').trim();
+        }
+      });
+
+      return question;
+    });
+  };
+
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       {/* 左侧：复习任务 */}
@@ -414,91 +484,124 @@ export default function AfterClassModule() {
                 正在生成阅读理解题...
               </div>
             ) : comprehensionQuestions ? (
-              <div className="prose prose-sm dark:prose-invert max-w-none">
+              <div className="space-y-6">
                 {(() => {
-                  let currentQuestionNum = 0;
-                  const paragraphs = comprehensionQuestions.split('\n');
+                  const questions = parseQuestions(comprehensionQuestions);
 
-                  return paragraphs.map((paragraph, index) => {
-                    if (paragraph.startsWith('## 第')) {
-                      // 提取题号
-                      const match = paragraph.match(/第 (\d+) 题/);
-                      currentQuestionNum = match ? parseInt(match[1]) : index;
+                  return questions.map((q, index) => {
+                    const isHidden = showAllAnswers ? false : !showAnswers[index];
 
-                      return (
-                        <div key={index} className="mt-6 mb-4">
-                          <h2 className="text-lg font-semibold mb-3">
-                            {paragraph.replace('## ', '')}
-                          </h2>
+                    return (
+                      <div key={q.id} className="p-4 rounded-lg border bg-white dark:bg-gray-900">
+                        {/* 题目标题 */}
+                        <div className="flex items-start justify-between gap-2 mb-3">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="text-base font-semibold">第 {q.id} 题</h3>
+                            <Badge variant="outline">{q.type}</Badge>
+                            <Badge variant="secondary">{q.abilityLevel}</Badge>
+                            <Badge className="bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400">
+                              {q.points}分
+                            </Badge>
+                          </div>
                         </div>
-                      );
-                    } else if (paragraph.startsWith('**题目内容**')) {
-                      return (
-                        <div key={index} className="mb-3 pl-2 border-l-4 border-blue-500">
-                          <p className="font-medium">{paragraph.replace('**题目内容**', '').trim()}</p>
-                        </div>
-                      );
-                    } else if (paragraph.match(/^[A-D]\./)) {
-                      // 选项
-                      const isHidden = showAllAnswers ? false : !showAnswers[currentQuestionNum];
 
-                      return (
-                        <div key={index} className="ml-6 my-1">
-                          <span className="text-gray-700 dark:text-gray-300">{paragraph}</span>
+                        {/* 题干 */}
+                        <div className="mb-3 pl-2 border-l-4 border-blue-500">
+                          <p className="text-sm">{q.stem}</p>
                         </div>
-                      );
-                    } else if (paragraph.startsWith('**答案：**')) {
-                      const answerText = paragraph.replace('**答案：**', '').trim();
-                      const isHidden = showAllAnswers ? false : !showAnswers[currentQuestionNum];
 
-                      return (
-                        <div key={index} className="mt-3 p-3 bg-green-50 dark:bg-green-950/30 rounded-lg border border-green-200 dark:border-green-900">
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium text-green-700 dark:text-green-400">答案：</span>
-                            {isHidden ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => toggleShowAnswer(currentQuestionNum)}
-                                className="h-6 px-2 text-sm"
+                        {/* 选择题选项 */}
+                        {q.type === '选择题' && q.options.length > 0 && (
+                          <div className="ml-6 space-y-2 mb-3">
+                            {q.options.map((opt: any) => (
+                              <div
+                                key={opt.letter}
+                                className={`p-2 rounded border text-sm ${
+                                  q.answer === opt.letter && !isHidden
+                                    ? 'bg-green-50 dark:bg-green-950/30 border-green-300 dark:border-green-700'
+                                    : 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
+                                }`}
                               >
-                                <HelpCircle className="h-4 w-4 mr-1" />
-                                查看答案
-                              </Button>
-                            ) : (
-                              <span className="font-semibold text-green-800 dark:text-green-300">{answerText}</span>
-                            )}
+                                <span className="font-medium">{opt.letter}.</span> {opt.content}
+                              </div>
+                            ))}
                           </div>
-                        </div>
-                      );
-                    } else if (paragraph.startsWith('**解析：**')) {
-                      const isHidden = showAllAnswers ? false : !showAnswers[currentQuestionNum];
+                        )}
 
-                      if (isHidden) {
-                        return null;
-                      }
-
-                      return (
-                        <div key={index} className="mt-2 p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-900">
-                          <div className="flex items-start gap-2">
-                            <TrendingUp className="h-4 w-4 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
-                            <div className="flex-1">
-                              <span className="font-medium text-blue-700 dark:text-blue-400">解析：</span>
-                              <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">
-                                {paragraph.replace('**解析：**', '').trim()}
-                              </p>
+                        {/* 答案区域 */}
+                        <div className="mt-3 space-y-2">
+                          {/* 选择题答案 */}
+                          {q.type === '选择题' && q.answer && (
+                            <div className={`p-3 rounded-lg border ${
+                              isHidden
+                                ? 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
+                                : 'bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900'
+                            }`}>
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-green-700 dark:text-green-400 text-sm">答案：</span>
+                                {isHidden ? (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => toggleShowAnswer(index)}
+                                    className="h-6 px-2 text-xs"
+                                  >
+                                    <HelpCircle className="h-3 w-3 mr-1" />
+                                    查看答案
+                                  </Button>
+                                ) : (
+                                  <span className="font-semibold text-green-800 dark:text-green-300 text-base">{q.answer}</span>
+                                )}
+                              </div>
                             </div>
-                          </div>
+                          )}
+
+                          {/* 简答题参考答案 */}
+                          {q.type === '简答题' && q.referenceAnswer && (
+                            <div className={`p-3 rounded-lg border ${
+                              isHidden
+                                ? 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
+                                : 'bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900'
+                            }`}>
+                              <div className="flex items-center gap-2 mb-2">
+                                <span className="font-medium text-green-700 dark:text-green-400 text-sm">参考答案：</span>
+                                {isHidden && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => toggleShowAnswer(index)}
+                                    className="h-6 px-2 text-xs"
+                                  >
+                                    <HelpCircle className="h-3 w-3 mr-1" />
+                                    查看答案
+                                  </Button>
+                                )}
+                              </div>
+                              {!isHidden && (
+                                <div className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+                                  {q.referenceAnswer}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* 解析 */}
+                          {!isHidden && q.explanation && (
+                            <div className="p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-900">
+                              <div className="flex items-start gap-2">
+                                <TrendingUp className="h-4 w-4 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                                <div className="flex-1">
+                                  <span className="font-medium text-blue-700 dark:text-blue-400 text-sm">解析：</span>
+                                  <p className="text-sm text-gray-700 dark:text-gray-300 mt-1 whitespace-pre-wrap">
+                                    {q.explanation}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          )}
                         </div>
-                      );
-                    } else if (paragraph.trim()) {
-                      return (
-                        <p key={index} className="my-2 text-gray-700 dark:text-gray-300 leading-relaxed">
-                          {paragraph}
-                        </p>
-                      );
-                    }
-                    return null;
+                      </div>
+                    );
                   });
                 })()}
               </div>

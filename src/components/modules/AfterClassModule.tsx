@@ -17,9 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Progress,
-} from '@/components/ui/progress';
+import { Progress } from '@/components/ui/progress';
 import {
   CheckCircle2,
   ExternalLink,
@@ -69,15 +67,8 @@ export default function AfterClassModule() {
   const [selectedLesson, setSelectedLesson] = useState<any>(null);
   const [comprehensionQuestions, setComprehensionQuestions] = useState('');
   const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
-  const [userAnswers, setUserAnswers] = useState<{ [key: number]: string }>({});
   const [showAnswers, setShowAnswers] = useState<{ [key: number]: boolean }>({});
   const [showAllAnswers, setShowAllAnswers] = useState(false);
-
-  // 答题和判分相关状态
-  const [showResult, setShowResult] = useState(false);
-  const [totalScore, setTotalScore] = useState(0);
-  const [userScore, setUserScore] = useState(0);
-  const [questionResults, setQuestionResults] = useState<{ [key: number]: boolean | null }>({});
 
   // 从本地存储加载课文列表
   useEffect(() => {
@@ -114,7 +105,6 @@ export default function AfterClassModule() {
 
     setIsGeneratingQuestions(true);
     setComprehensionQuestions('');
-    setUserAnswers({});
     setShowAnswers({});
     setShowAllAnswers(false);
 
@@ -181,7 +171,6 @@ export default function AfterClassModule() {
       setSelectedLesson(lesson);
       // 清空之前的题目
       setComprehensionQuestions('');
-      setUserAnswers({});
       setShowAnswers({});
       setShowAllAnswers(false);
     }
@@ -238,106 +227,9 @@ export default function AfterClassModule() {
     }));
   };
 
-  // 处理选择题选项选择
-  const handleOptionSelect = (questionNum: number, option: string) => {
-    const cleanedOption = option.trim();
-    console.log(`选择答案: 题目 ${questionNum}, 选项 ${cleanedOption}`);
-    setUserAnswers(prev => ({
-      ...prev,
-      [questionNum]: cleanedOption
-    }));
-  };
-
-  // 处理简答题输入
-  const handleShortAnswerChange = (questionNum: number, answer: string) => {
-    setUserAnswers(prev => ({
-      ...prev,
-      [questionNum]: answer
-    }));
-  };
-
-  // 提交答案并判分
-  const submitAnswers = () => {
-    const questions = parseQuestions(comprehensionQuestions);
-    let total = 0;
-    let score = 0;
-    const results: { [key: number]: boolean | null } = {};
-
-    console.log('========== 开始判分 ==========');
-    console.log('原始题目内容:', comprehensionQuestions);
-    console.log('解析后的题目数量:', questions.length);
-    console.log('用户答案 (userAnswers):', userAnswers);
-    console.log('用户答案的键:', Object.keys(userAnswers));
-
-    questions.forEach((q, idx) => {
-      total += q.points;
-      const userAnswer = userAnswers[q.id];
-      const correctAnswer = q.answer?.trim();
-
-      console.log(`\n----- 题目 ${q.id} (数组索引: ${idx}) -----`);
-      console.log('题型:', q.type);
-      console.log('题干:', q.stem);
-      console.log('正确答案:', correctAnswer, `(类型: ${typeof correctAnswer})`);
-      console.log('用户答案:', userAnswer, `(类型: ${typeof userAnswer})`);
-      console.log('答案是否匹配:', userAnswer?.trim() === correctAnswer);
-      console.log('分值:', q.points);
-      console.log('选项:', q.options.map((o: any) => `${o.letter}: ${o.content.substring(0, 30)}...`));
-
-      if (q.type === '选择题') {
-        if (userAnswer && correctAnswer && userAnswer.trim() === correctAnswer) {
-          score += q.points;
-          results[q.id] = true; // 正确
-          console.log(`✓ 正确！得分: ${q.points}`);
-        } else if (userAnswer) {
-          results[q.id] = false; // 错误
-          console.log(`✗ 错误！原因: 用户答案 "${userAnswer}" ≠ 正确答案 "${correctAnswer}"`);
-        } else {
-          results[q.id] = null; // 未答
-          console.log(`? 未答`);
-        }
-      } else if (q.type === '简答题') {
-        // 简答题暂时显示为 null，需要人工评分
-        results[q.id] = null;
-        // 简答题暂时按 50% 计分（后续可以改进为自动评分）
-        if (userAnswer && userAnswer.trim().length > 10) {
-          score += Math.floor(q.points * 0.5);
-          console.log(`简答题，得 ${Math.floor(q.points * 0.5)} 分`);
-        } else {
-          console.log(`简答题，未评分`);
-        }
-      }
-    });
-
-    console.log('\n========== 判分完成 ==========');
-    console.log('总分:', total);
-    console.log('得分:', score);
-    console.log('正确率:', total > 0 ? ((score / total) * 100).toFixed(1) + '%' : '0%');
-    console.log('题目结果:', results);
-
-    setTotalScore(total);
-    setUserScore(score);
-    setQuestionResults(results);
-    setShowResult(true);
-    setShowAllAnswers(true);
-  };
-
-  // 重新开始答题
-  const resetAnswers = () => {
-    setUserAnswers({});
-    setShowResult(false);
-    setTotalScore(0);
-    setUserScore(0);
-    setQuestionResults({});
-    setShowAllAnswers(false);
-    setShowAnswers({});
-  };
-
   // 显示所有答案
   const toggleShowAllAnswers = () => {
     setShowAllAnswers(!showAllAnswers);
-    if (!showAllAnswers) {
-      setShowAnswers({});
-    }
   };
 
   // 解析题目内容
@@ -481,14 +373,6 @@ export default function AfterClassModule() {
       if (explanationLines.length > 0) {
         question.explanation = explanationLines.join('\n');
       }
-
-      // 打印解析结果（调试用）
-      console.log(`题目 ${question.id} 解析完成:`, {
-        type: question.type,
-        answer: question.answer,
-        options: question.options.map((o: any) => o.letter),
-        points: question.points
-      });
 
       return question;
     });
@@ -640,48 +524,23 @@ export default function AfterClassModule() {
                 )}
               </Button>
               {comprehensionQuestions && (
-                <>
-                  <Button
-                    variant="outline"
-                    onClick={resetAnswers}
-                    disabled={showResult}
-                  >
-                    重新答题
-                  </Button>
-                  {!showResult && (
-                    <Button
-                      onClick={submitAnswers}
-                      disabled={Object.keys(userAnswers).length === 0}
-                    >
-                      提交答案
-                    </Button>
+                <Button
+                  variant="outline"
+                  onClick={toggleShowAllAnswers}
+                >
+                  {showAllAnswers ? (
+                    <>
+                      <EyeOff className="mr-2 h-4 w-4" />
+                      隐藏答案
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="mr-2 h-4 w-4" />
+                      显示答案
+                    </>
                   )}
-                </>
+                </Button>
               )}
-            </div>
-          )}
-
-          {/* 得分显示 */}
-          {showResult && (
-            <div className="p-4 rounded-lg bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border border-blue-200 dark:border-blue-900">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Award className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                  <span className="font-semibold text-blue-700 dark:text-blue-400">答题结果</span>
-                </div>
-                <div className="text-2xl font-bold text-blue-700 dark:text-blue-400">
-                  {userScore} / {totalScore} 分
-                </div>
-              </div>
-              <div className="mt-2">
-                <Progress value={(userScore / totalScore) * 100} className="h-2" />
-                <div className="flex justify-between text-xs text-gray-600 dark:text-gray-400 mt-1">
-                  <span>正确率：{((userScore / totalScore) * 100).toFixed(1)}%</span>
-                  <span>
-                    已答：{Object.values(questionResults).filter(r => r !== null).length} / {Object.keys(questionResults).length} 题
-                  </span>
-                </div>
-              </div>
             </div>
           )}
 
@@ -699,17 +558,9 @@ export default function AfterClassModule() {
 
                   return questions.map((q, index) => {
                     const isHidden = showAllAnswers ? false : !showAnswers[index];
-                    const userAnswer = userAnswers[q.id];
-                    const result = questionResults[q.id];
-                    const isCorrect = result === true;
-                    const isWrong = result === false;
 
                     return (
-                      <div key={q.id} className={`p-4 rounded-lg border bg-white dark:bg-gray-900 ${
-                        showResult && isCorrect ? 'border-green-300 dark:border-green-700' :
-                        showResult && isWrong ? 'border-red-300 dark:border-red-700' :
-                        'border-gray-200 dark:border-gray-700'
-                      }`}>
+                      <div key={q.id} className="p-4 rounded-lg border bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700">
                         {/* 题目标题 */}
                         <div className="flex items-start justify-between gap-2 mb-3">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -719,15 +570,6 @@ export default function AfterClassModule() {
                             <Badge className="bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400">
                               {q.points}分
                             </Badge>
-                            {showResult && (
-                              <Badge className={
-                                isCorrect ? 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400' :
-                                isWrong ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400' :
-                                'bg-gray-100 text-gray-700 dark:bg-gray-950 dark:text-gray-400'
-                              }>
-                                {isCorrect ? '正确' : isWrong ? '错误' : '未评分'}
-                              </Badge>
-                            )}
                           </div>
                         </div>
 
@@ -739,86 +581,80 @@ export default function AfterClassModule() {
                         {/* 选择题选项 */}
                         {q.type === '选择题' && q.options.length > 0 && (
                           <div className="ml-6 space-y-2 mb-3">
-                            {q.options.map((opt: any) => {
-                              const isSelected = userAnswer === opt.letter;
-                              const isCorrectAnswer = q.answer === opt.letter;
-                              const showResultCorrect = showResult && isCorrectAnswer && !isHidden;
-                              const showResultWrong = showResult && isSelected && !isCorrectAnswer && !isHidden;
-
-                              return (
-                                <div
-                                  key={opt.letter}
-                                  onClick={() => !showResult && handleOptionSelect(q.id, opt.letter)}
-                                  className={`p-2 rounded border text-sm cursor-pointer transition-colors ${
-                                    showResult
-                                      ? isCorrectAnswer
-                                        ? 'bg-green-50 dark:bg-green-950/30 border-green-300 dark:border-green-700'
-                                        : isSelected
-                                          ? 'bg-red-50 dark:bg-red-950/30 border-red-300 dark:border-red-700'
-                                          : 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                                      : isSelected
-                                        ? 'bg-blue-50 dark:bg-blue-950/30 border-blue-300 dark:border-blue-700'
-                                        : 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700'
-                                  }`}
-                                >
-                                  <span className="font-medium">{opt.letter}.</span> {opt.content}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        {/* 简答题输入框 */}
-                        {q.type === '简答题' && !showResult && (
-                          <div className="ml-6 mb-3">
-                            <Textarea
-                              placeholder="请输入你的答案..."
-                              value={userAnswer || ''}
-                              onChange={(e) => handleShortAnswerChange(q.id, e.target.value)}
-                              rows={3}
-                              className="text-sm"
-                            />
+                            {q.options.map((opt: any) => (
+                              <div
+                                key={opt.letter}
+                                className={`p-2 rounded border text-sm ${
+                                  q.answer === opt.letter && !isHidden
+                                    ? 'bg-green-50 dark:bg-green-950/30 border-green-300 dark:border-green-700'
+                                    : 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
+                                }`}
+                              >
+                                <span className="font-medium">{opt.letter}.</span> {opt.content}
+                              </div>
+                            ))}
                           </div>
                         )}
 
                         {/* 答案区域 */}
                         <div className="mt-3 space-y-2">
                           {/* 选择题答案 */}
-                          {q.type === '选择题' && q.answer && (showResult || !isHidden) && (
+                          {q.type === '选择题' && q.answer && (
                             <div className={`p-3 rounded-lg border ${
-                              showResult
+                              isHidden
                                 ? 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                                : isHidden
-                                  ? 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                                  : 'bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900'
+                                : 'bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900'
                             }`}>
                               <div className="flex items-center gap-2">
                                 <span className="font-medium text-green-700 dark:text-green-400 text-sm">答案：</span>
-                                <span className="font-semibold text-green-800 dark:text-green-300 text-base">{q.answer}</span>
+                                {isHidden ? (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => toggleShowAnswer(index)}
+                                    className="h-6 px-2 text-xs"
+                                  >
+                                    <HelpCircle className="h-3 w-3 mr-1" />
+                                    查看答案
+                                  </Button>
+                                ) : (
+                                  <span className="font-semibold text-green-800 dark:text-green-300 text-base">{q.answer}</span>
+                                )}
                               </div>
                             </div>
                           )}
 
                           {/* 简答题参考答案 */}
-                          {q.type === '简答题' && q.referenceAnswer && (showResult || !isHidden) && (
+                          {q.type === '简答题' && q.referenceAnswer && (
                             <div className={`p-3 rounded-lg border ${
-                              showResult
+                              isHidden
                                 ? 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                                : isHidden
-                                  ? 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
-                                  : 'bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900'
+                                : 'bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900'
                             }`}>
                               <div className="flex items-center gap-2 mb-2">
                                 <span className="font-medium text-green-700 dark:text-green-400 text-sm">参考答案：</span>
+                                {isHidden && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => toggleShowAnswer(index)}
+                                    className="h-6 px-2 text-xs"
+                                  >
+                                    <HelpCircle className="h-3 w-3 mr-1" />
+                                    查看答案
+                                  </Button>
+                                )}
                               </div>
-                              <div className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
-                                {q.referenceAnswer}
-                              </div>
+                              {!isHidden && (
+                                <div className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+                                  {q.referenceAnswer}
+                                </div>
+                              )}
                             </div>
                           )}
 
                           {/* 解析 */}
-                          {(showResult || !isHidden) && q.explanation && (
+                          {!isHidden && q.explanation && (
                             <div className="p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-900">
                               <div className="flex items-start gap-2">
                                 <TrendingUp className="h-4 w-4 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />

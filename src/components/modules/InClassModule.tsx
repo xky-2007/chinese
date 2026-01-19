@@ -25,6 +25,7 @@ import {
   Loader2,
   Sparkles,
   History,
+  RefreshCw,
 } from 'lucide-react';
 
 // 知识点分类
@@ -50,10 +51,14 @@ export default function InClassModule() {
 
   // 从本地存储加载课文列表
   useEffect(() => {
-    const storedLessons = localStorage.getItem('customLessons');
-    if (storedLessons) {
-      setCustomLessons(JSON.parse(storedLessons));
-    }
+    const loadLessons = () => {
+      const storedLessons = localStorage.getItem('customLessons');
+      if (storedLessons) {
+        setCustomLessons(JSON.parse(storedLessons));
+      }
+    };
+
+    loadLessons();
 
     // 加载上次选择的课文
     const storedSelectedLesson = localStorage.getItem('selectedLesson');
@@ -63,6 +68,16 @@ export default function InClassModule() {
       generateAuthorBackground(lesson);
     }
   }, []);
+
+  // 刷新课文列表
+  const refreshLessons = () => {
+    const storedLessons = localStorage.getItem('customLessons');
+    if (storedLessons) {
+      setCustomLessons(JSON.parse(storedLessons));
+    } else {
+      setCustomLessons([]);
+    }
+  };
 
   // 保存课文选择
   const handleSelectLesson = (lessonId: string) => {
@@ -206,7 +221,18 @@ export default function InClassModule() {
           <CardContent className="space-y-4">
             {/* 课文选择 */}
             <div className="space-y-2">
-              <label className="text-sm font-medium">选择课文</label>
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">选择课文</label>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={refreshLessons}
+                  className="h-8 px-2"
+                  title="刷新课文列表"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </Button>
+              </div>
               <Select
                 value={selectedLesson?.id?.toString() || ''}
                 onValueChange={handleSelectLesson}

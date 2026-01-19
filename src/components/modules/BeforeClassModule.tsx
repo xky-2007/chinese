@@ -34,6 +34,14 @@ export default function BeforeClassModule() {
   const [showAddLesson, setShowAddLesson] = useState(false);
   const [newLesson, setNewLesson] = useState({ title: '', author: '', category: '' });
 
+  // 从 localStorage 加载课文列表
+  useEffect(() => {
+    const storedLessons = localStorage.getItem('customLessons');
+    if (storedLessons) {
+      setCustomLessons(JSON.parse(storedLessons));
+    }
+  }, []);
+
   // 预习清单模板
   // 生成预习清单模板
   const generatePreviewList = (lesson: any) => [
@@ -54,7 +62,10 @@ export default function BeforeClassModule() {
         category: newLesson.category,
         createdAt: new Date().toLocaleString(),
       };
-      setCustomLessons([...customLessons, lesson]);
+      const updatedLessons = [...customLessons, lesson];
+      setCustomLessons(updatedLessons);
+      // 保存到 localStorage
+      localStorage.setItem('customLessons', JSON.stringify(updatedLessons));
       setNewLesson({ title: '', author: '', category: '' });
       setShowAddLesson(false);
     }
@@ -68,6 +79,8 @@ export default function BeforeClassModule() {
       setSelectedLesson(null);
       setPreviewList([]);
     }
+    // 更新 localStorage
+    localStorage.setItem('customLessons', JSON.stringify(newLessons));
   };
 
   // 选择课文

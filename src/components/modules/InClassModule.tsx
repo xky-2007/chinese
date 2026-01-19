@@ -28,6 +28,8 @@ import {
   Users,
   User,
   ChevronRight,
+  HelpCircle,
+  Lightbulb,
 } from 'lucide-react';
 
 // 知识点分类
@@ -56,6 +58,12 @@ export default function InClassModule() {
   const [isGeneratingCharacters, setIsGeneratingCharacters] = useState(false);
   const [isAnalyzingCharacter, setIsAnalyzingCharacter] = useState(false);
 
+  // 解惑相关状态
+  const [previewQuestions, setPreviewQuestions] = useState<any[]>([]);
+  const [selectedQuestion, setSelectedQuestion] = useState<any>(null);
+  const [questionAnswer, setQuestionAnswer] = useState('');
+  const [isAnswering, setIsAnswering] = useState(false);
+
   // 从本地存储加载课文列表
   useEffect(() => {
     const loadLessons = () => {
@@ -73,6 +81,12 @@ export default function InClassModule() {
       const lesson = JSON.parse(storedSelectedLesson);
       setSelectedLesson(lesson);
       generateAuthorBackground(lesson);
+    }
+
+    // 加载预习疑问
+    const storedQuestions = localStorage.getItem('previewQuestions');
+    if (storedQuestions) {
+      setPreviewQuestions(JSON.parse(storedQuestions));
     }
   }, []);
 
@@ -284,6 +298,81 @@ export default function InClassModule() {
 
   const deleteMarkedText = (id: number) => {
     setMarkedTexts(markedTexts.filter(m => m.id !== id));
+  };
+
+  // 刷新预习疑问
+  const refreshQuestions = () => {
+    const storedQuestions = localStorage.getItem('previewQuestions');
+    if (storedQuestions) {
+      setPreviewQuestions(JSON.parse(storedQuestions));
+    } else {
+      setPreviewQuestions([]);
+    }
+  };
+
+  // 解答疑问（流式输出）
+  const answerQuestion = async (question: any) => {
+    if (!selectedLesson) return;
+
+    setSelectedQuestion(question);
+    setIsAnswering(true);
+    setQuestionAnswer('');
+
+    try {
+      const response = await fetch('/api/answer-question', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          lessonTitle: selectedLesson.title,
+          lessonAuthor: selectedLesson.author,
+          lessonCategory: selectedLesson.category,
+          question: question.text,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('解答失败');
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+
+      if (!reader) {
+        throw new Error('无法读取响应');
+      }
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n');
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6);
+            if (data === '[DONE]') {
+              break;
+            }
+            try {
+              const parsed = JSON.parse(data);
+              if (parsed.content) {
+                setQuestionAnswer((prev) => prev + parsed.content);
+              }
+            } catch (e) {
+              console.error('解析数据失败:', e);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error('解答疑问失败:', error);
+      setQuestionAnswer('解答失败，请稍后重试');
+    } finally {
+      setIsAnswering(false);
+    }
   };
 
   return (
@@ -612,6 +701,133 @@ export default function InClassModule() {
               </div>
             )}
           </ScrollArea>
+        </CardContent>
+      </Card>
+
+      {/* 解惑板块 */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <HelpCircle className="h-5 w-5" />
+            解惑
+          </CardTitle>
+          <CardDescription>解答预习过程中遇到的疑问</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* 刷新按钮 */}
+          <div className="flex items-center justify-between">
+            <div className="text-sm text-gray-600 dark:text-gray-400">
+              {previewQuestions.length > 0 ? `共有 ${previewQuestions.length} 个疑问` : '暂无预习疑问'}
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={refreshQuestions}
+              className="h-8 px-2"
+              title="刷新疑问列表"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+          </div>
+
+          <Separator />
+
+          {/* 疑问列表 */}
+          <ScrollArea className="h-[150px] rounded-md border p-4">
+            <div className="space-y-2">
+              {previewQuestions.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                  <HelpCircle className="h-8 w-8 mb-2 opacity-50" />
+                  <p className="text-sm">暂无预习疑问</p>
+                  <p className="text-xs mt-1">请先在课前模块添加疑问</p>
+                </div>
+              ) : (
+                previewQuestions.map((question) => (
+                  <div
+                    key={question.id}
+                    className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                      selectedQuestion?.id === question.id
+                        ? 'bg-blue-50 dark:bg-blue-950/30 border-blue-300 dark:border-blue-700'
+                        : 'bg-yellow-50 dark:bg-yellow-950/30 border-yellow-200 dark:border-yellow-900 hover:border-yellow-300 dark:hover:border-yellow-700'
+                    }`}
+                    onClick={() => answerQuestion(question)}
+                  >
+                    <div className="flex items-start gap-2">
+                      <HelpCircle className="h-4 w-4 flex-shrink-0 mt-0.5 text-yellow-600 dark:text-yellow-400" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 line-clamp-2">
+                          {question.text}
+                        </p>
+                        <div className="flex items-center gap-1 text-xs text-gray-400">
+                          <Clock className="h-3 w-3" />
+                          {question.time}
+                        </div>
+                      </div>
+                      {selectedQuestion?.id === question.id && (
+                        <ChevronRight className="h-4 w-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </ScrollArea>
+
+          {/* 解答区域 */}
+          {selectedQuestion && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-sm font-medium text-blue-700 dark:text-blue-400">
+                <Lightbulb className="h-4 w-4" />
+                解答
+              </div>
+              <ScrollArea className="h-[250px] rounded-md border p-4 bg-white dark:bg-gray-900">
+                {isAnswering && !questionAnswer ? (
+                  <div className="flex items-center justify-center h-full text-gray-400">
+                    <Loader2 className="h-6 w-6 animate-spin mr-2" />
+                    正在生成解答...
+                  </div>
+                ) : questionAnswer ? (
+                  <div className="prose prose-sm dark:prose-invert max-w-none">
+                    {questionAnswer.split('\n').map((paragraph, index) => {
+                      if (paragraph.startsWith('## ')) {
+                        return (
+                          <h3 key={index} className="text-lg font-bold mt-6 mb-3">
+                            {paragraph.replace('## ', '')}
+                          </h3>
+                        );
+                      } else if (paragraph.startsWith('### ')) {
+                        return (
+                          <h4 key={index} className="text-base font-semibold mt-4 mb-2">
+                            {paragraph.replace('### ', '')}
+                          </h4>
+                        );
+                      } else if (paragraph.startsWith('- ')) {
+                        return (
+                          <li key={index} className="ml-4 my-1">
+                            {paragraph.replace('- ', '')}
+                          </li>
+                        );
+                      } else if (paragraph.startsWith('**')) {
+                        const text = paragraph.replace(/\*\*/g, '');
+                        return (
+                          <p key={index} className="my-2 font-semibold text-gray-700 dark:text-gray-300">
+                            {text}
+                          </p>
+                        );
+                      } else if (paragraph.trim()) {
+                        return (
+                          <p key={index} className="my-2 text-gray-700 dark:text-gray-300 leading-relaxed">
+                            {paragraph}
+                          </p>
+                        );
+                      }
+                      return null;
+                    })}
+                  </div>
+                ) : null}
+              </ScrollArea>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

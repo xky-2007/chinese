@@ -37,6 +37,12 @@ export default function BeforeClassModule() {
     if (storedLessons) {
       setCustomLessons(JSON.parse(storedLessons));
     }
+
+    // 加载预习疑问
+    const storedQuestions = localStorage.getItem('previewQuestions');
+    if (storedQuestions) {
+      setQuestions(JSON.parse(storedQuestions));
+    }
   }, []);
 
   // 预习清单模板
@@ -228,13 +234,19 @@ export default function BeforeClassModule() {
 
   const addQuestion = () => {
     if (newQuestion.trim()) {
-      setQuestions([...questions, { id: Date.now(), text: newQuestion, time: new Date().toLocaleString() }]);
+      const newQuestions = [...questions, { id: Date.now(), text: newQuestion, time: new Date().toLocaleString() }];
+      setQuestions(newQuestions);
+      // 保存到 localStorage
+      localStorage.setItem('previewQuestions', JSON.stringify(newQuestions));
       setNewQuestion('');
     }
   };
 
   const deleteQuestion = (id: number) => {
-    setQuestions(questions.filter(q => q.id !== id));
+    const newQuestions = questions.filter(q => q.id !== id);
+    setQuestions(newQuestions);
+    // 保存到 localStorage
+    localStorage.setItem('previewQuestions', JSON.stringify(newQuestions));
   };
 
   const filteredLessons = customLessons.filter(lesson =>

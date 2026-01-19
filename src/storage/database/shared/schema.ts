@@ -1,243 +1,152 @@
-import { pgTable, text, varchar, timestamp, boolean, jsonb, index } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
-import { createSchemaFactory } from "drizzle-zod";
-import { z } from "zod";
-
-// Schema factory with date coercion
-const { createInsertSchema: createCoercedInsertSchema } = createSchemaFactory({
-  coerce: { date: true },
-});
-
-// ==================== 课文表 ====================
-export const lessons = pgTable(
-  "lessons",
-  {
-    id: varchar("id", { length: 36 })
-      .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    title: varchar("title", { length: 255 }).notNull(),
-    author: varchar("author", { length: 128 }).notNull(),
-    category: varchar("category", { length: 50 }).notNull(),
-    content: text("content"),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => ({
-    titleIdx: index("lessons_title_idx").on(table.title),
-  })
-);
-
-export const insertLessonSchema = createCoercedInsertSchema(lessons).pick({
-  title: true,
-  author: true,
-  category: true,
-  content: true,
-});
-
-export type Lesson = typeof lessons.$inferSelect;
-export type InsertLesson = z.infer<typeof insertLessonSchema>;
-
-// ==================== 预习清单表 ====================
-export const previewLists = pgTable(
-  "preview_lists",
-  {
-    id: varchar("id", { length: 36 })
-      .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    lessonId: varchar("lesson_id", { length: 36 }).notNull(),
-    taskText: text("task_text").notNull(),
-    completed: boolean("completed").default(false).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => ({
-    lessonIdIdx: index("preview_lists_lesson_id_idx").on(table.lessonId),
-  })
-);
-
-export const insertPreviewListSchema = createCoercedInsertSchema(previewLists).pick({
-  lessonId: true,
-  taskText: true,
-  completed: true,
-});
-
-export type PreviewList = typeof previewLists.$inferSelect;
-export type InsertPreviewList = z.infer<typeof insertPreviewListSchema>;
-
-// ==================== 预习疑问表 ====================
-export const previewQuestions = pgTable(
-  "preview_questions",
-  {
-    id: varchar("id", { length: 36 })
-      .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    lessonId: varchar("lesson_id", { length: 36 }),
-    question: text("question").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => ({
-    lessonIdIdx: index("preview_questions_lesson_id_idx").on(table.lessonId),
-  })
-);
-
-export const insertPreviewQuestionSchema = createCoercedInsertSchema(previewQuestions).pick({
-  lessonId: true,
-  question: true,
-});
-
-export type PreviewQuestion = typeof previewQuestions.$inferSelect;
-export type InsertPreviewQuestion = z.infer<typeof insertPreviewQuestionSchema>;
-
-// ==================== 课堂笔记表 ====================
-export const notes = pgTable(
-  "notes",
-  {
-    id: varchar("id", { length: 36 })
-      .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    lessonId: varchar("lesson_id", { length: 36 }),
-    content: text("content").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }),
-  },
-  (table) => ({
-    lessonIdIdx: index("notes_lesson_id_idx").on(table.lessonId),
-  })
-);
-
-export const insertNoteSchema = createCoercedInsertSchema(notes).pick({
-  lessonId: true,
-  content: true,
-});
-
-export type Note = typeof notes.$inferSelect;
-export type InsertNote = z.infer<typeof insertNoteSchema>;
-
-// ==================== 重点标记表 ====================
-export const markedTexts = pgTable(
-  "marked_texts",
-  {
-    id: varchar("id", { length: 36 })
-      .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    lessonId: varchar("lesson_id", { length: 36 }),
-    text: text("text").notNull(),
-    type: varchar("type", { length: 50 }).notNull(),
-    color: varchar("color", { length: 50 }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => ({
-    lessonIdIdx: index("marked_texts_lesson_id_idx").on(table.lessonId),
-    typeIdx: index("marked_texts_type_idx").on(table.type),
-  })
-);
-
-export const insertMarkedTextSchema = createCoercedInsertSchema(markedTexts).pick({
-  lessonId: true,
-  text: true,
-  type: true,
-  color: true,
-});
-
-export type MarkedText = typeof markedTexts.$inferSelect;
-export type InsertMarkedText = z.infer<typeof insertMarkedTextSchema>;
-
-// ==================== 问答记录表 ====================
-export const qaRecords = pgTable(
-  "qa_records",
-  {
-    id: varchar("id", { length: 36 })
-      .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    lessonId: varchar("lesson_id", { length: 36 }),
-    question: text("question").notNull(),
-    answers: jsonb("answers").default(sql`'[]'::jsonb`).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => ({
-    lessonIdIdx: index("qa_records_lesson_id_idx").on(table.lessonId),
-  })
-);
-
-export const insertQARecordSchema = createCoercedInsertSchema(qaRecords).pick({
-  lessonId: true,
-  question: true,
-  answers: true,
-});
-
-export type QARecord = typeof qaRecords.$inferSelect;
-export type InsertQARecord = z.infer<typeof insertQARecordSchema>;
-
-// ==================== 复习任务表 ====================
-export const reviewTasks = pgTable(
-  "review_tasks",
-  {
-    id: varchar("id", { length: 36 })
-      .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    lessonId: varchar("lesson_id", { length: 36 }),
-    taskText: text("task_text").notNull(),
-    completed: boolean("completed").default(false).notNull(),
-    completedAt: timestamp("completed_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => ({
-    lessonIdIdx: index("review_tasks_lesson_id_idx").on(table.lessonId),
-  })
-);
-
-export const insertReviewTaskSchema = createCoercedInsertSchema(reviewTasks).pick({
-  lessonId: true,
-  taskText: true,
-  completed: true,
-  completedAt: true,
-});
-
-export type ReviewTask = typeof reviewTasks.$inferSelect;
-export type InsertReviewTask = z.infer<typeof insertReviewTaskSchema>;
-
-// ==================== 错题表 ====================
-export const mistakes = pgTable(
-  "mistakes",
-  {
-    id: varchar("id", { length: 36 })
-      .primaryKey()
-      .default(sql`gen_random_uuid()`),
-    lessonId: varchar("lesson_id", { length: 36 }),
-    question: text("question").notNull(),
-    answer: text("answer").notNull(),
-    reviewed: boolean("reviewed").default(false).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .defaultNow()
-      .notNull(),
-  },
-  (table) => ({
-    lessonIdIdx: index("mistakes_lesson_id_idx").on(table.lessonId),
-  })
-);
-
-export const insertMistakeSchema = createCoercedInsertSchema(mistakes).pick({
-  lessonId: true,
-  question: true,
-  answer: true,
-  reviewed: true,
-});
-
-export type Mistake = typeof mistakes.$inferSelect;
-export type InsertMistake = z.infer<typeof insertMistakeSchema>;
+import { pgTable, index, varchar, text, timestamp, boolean, jsonb, integer } from "drizzle-orm/pg-core"
+import { sql } from "drizzle-orm"
 
 
 
+export const lessons = pgTable("lessons", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	title: varchar({ length: 255 }).notNull(),
+	author: varchar({ length: 128 }).notNull(),
+	category: varchar({ length: 50 }).notNull(),
+	content: text(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("lessons_title_idx").using("btree", table.title.asc().nullsLast().op("text_ops")),
+]);
 
+export const markedTexts = pgTable("marked_texts", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	lessonId: varchar("lesson_id", { length: 36 }),
+	text: text().notNull(),
+	type: varchar({ length: 50 }).notNull(),
+	color: varchar({ length: 50 }).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("marked_texts_lesson_id_idx").using("btree", table.lessonId.asc().nullsLast().op("text_ops")),
+	index("marked_texts_type_idx").using("btree", table.type.asc().nullsLast().op("text_ops")),
+]);
+
+export const mistakes = pgTable("mistakes", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	lessonId: varchar("lesson_id", { length: 36 }),
+	question: text().notNull(),
+	answer: text().notNull(),
+	reviewed: boolean().default(false).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("mistakes_lesson_id_idx").using("btree", table.lessonId.asc().nullsLast().op("text_ops")),
+]);
+
+export const notes = pgTable("notes", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	lessonId: varchar("lesson_id", { length: 36 }),
+	content: text().notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("notes_lesson_id_idx").using("btree", table.lessonId.asc().nullsLast().op("text_ops")),
+]);
+
+export const previewLists = pgTable("preview_lists", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	lessonId: varchar("lesson_id", { length: 36 }).notNull(),
+	taskText: text("task_text").notNull(),
+	completed: boolean().default(false).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("preview_lists_lesson_id_idx").using("btree", table.lessonId.asc().nullsLast().op("text_ops")),
+]);
+
+export const previewQuestions = pgTable("preview_questions", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	lessonId: varchar("lesson_id", { length: 36 }),
+	question: text().notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("preview_questions_lesson_id_idx").using("btree", table.lessonId.asc().nullsLast().op("text_ops")),
+]);
+
+export const qaRecords = pgTable("qa_records", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	lessonId: varchar("lesson_id", { length: 36 }),
+	question: text().notNull(),
+	answers: jsonb().default([]).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("qa_records_lesson_id_idx").using("btree", table.lessonId.asc().nullsLast().op("text_ops")),
+]);
+
+export const reviewTasks = pgTable("review_tasks", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	lessonId: varchar("lesson_id", { length: 36 }),
+	taskText: text("task_text").notNull(),
+	completed: boolean().default(false).notNull(),
+	completedAt: timestamp("completed_at", { withTimezone: true, mode: 'string' }),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("review_tasks_lesson_id_idx").using("btree", table.lessonId.asc().nullsLast().op("text_ops")),
+]);
+
+// ==================== 生字词表 ====================
+export const vocabulary = pgTable("vocabulary", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	lessonId: varchar("lesson_id", { length: 36 }).notNull(),
+	word: varchar({ length: 50 }).notNull(),
+	pinyin: varchar({ length: 100 }),
+	meaning: text().notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("vocabulary_lesson_id_idx").using("btree", table.lessonId.asc().nullsLast().op("text_ops")),
+]);
+
+// ==================== 知识点表 ====================
+export const knowledgePoints = pgTable("knowledge_points", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	lessonId: varchar("lesson_id", { length: 36 }).notNull(),
+	type: varchar({ length: 50 }).notNull(), // 重要观点、文学手法、语言特色、背景知识、关键语句
+	content: text().notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("knowledge_points_lesson_id_idx").using("btree", table.lessonId.asc().nullsLast().op("text_ops")),
+	index("knowledge_points_type_idx").using("btree", table.type.asc().nullsLast().op("text_ops")),
+]);
+
+// ==================== 作者创作背景表 ====================
+export const authorBackgrounds = pgTable("author_backgrounds", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	lessonId: varchar("lesson_id", { length: 36 }).notNull(),
+	content: text().notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("author_backgrounds_lesson_id_idx").using("btree", table.lessonId.asc().nullsLast().op("text_ops")),
+]);
+
+// ==================== 人物形象分析表 ====================
+export const characterAnalyses = pgTable("character_analyses", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	lessonId: varchar("lesson_id", { length: 36 }).notNull(),
+	characterName: varchar({ length: 100 }).notNull(),
+	analysis: text().notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("character_analyses_lesson_id_idx").using("btree", table.lessonId.asc().nullsLast().op("text_ops")),
+	index("character_analyses_character_name_idx").using("btree", table.characterName.asc().nullsLast().op("text_ops")),
+]);
+
+// ==================== 阅读理解题表 ====================
+export const readingQuestions = pgTable("reading_questions", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	lessonId: varchar("lesson_id", { length: 36 }).notNull(),
+	questionNumber: integer().notNull(),
+	type: varchar({ length: 20 }).notNull(), // 选择题、简答题
+	content: text().notNull(),
+	options: jsonb().default([]).notNull(), // 选择题选项
+	answer: text().notNull(),
+	explanation: text().notNull(),
+	points: text(), // 采分点（简答题）
+	abilityLevel: varchar({ length: 20 }).notNull(), // B(理解)、C(分析综合)、D(鉴赏评价)、F(探究)
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("reading_questions_lesson_id_idx").using("btree", table.lessonId.asc().nullsLast().op("text_ops")),
+	index("reading_questions_question_number_idx").using("btree", table.questionNumber.asc().nullsLast().op("text_ops")),
+]);

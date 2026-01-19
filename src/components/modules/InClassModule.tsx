@@ -63,6 +63,7 @@ export default function InClassModule() {
   const [selectedQuestion, setSelectedQuestion] = useState<any>(null);
   const [questionAnswer, setQuestionAnswer] = useState('');
   const [isAnswering, setIsAnswering] = useState(false);
+  const [noConfusionMessage, setNoConfusionMessage] = useState(false);
 
   // 从本地存储加载课文列表
   useEffect(() => {
@@ -308,6 +309,20 @@ export default function InClassModule() {
     } else {
       setPreviewQuestions([]);
     }
+  };
+
+  // 标记没有疑惑
+  const handleNoConfusion = () => {
+    setNoConfusionMessage(true);
+    // 清空预习疑问
+    localStorage.removeItem('previewQuestions');
+    setPreviewQuestions([]);
+    setSelectedQuestion(null);
+    setQuestionAnswer('');
+    // 3秒后隐藏消息
+    setTimeout(() => {
+      setNoConfusionMessage(false);
+    }, 3000);
   };
 
   // 解答疑问（流式输出）
@@ -719,16 +734,42 @@ export default function InClassModule() {
             <div className="text-sm text-gray-600 dark:text-gray-400">
               {previewQuestions.length > 0 ? `共有 ${previewQuestions.length} 个疑问` : '暂无预习疑问'}
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={refreshQuestions}
-              className="h-8 px-2"
-              title="刷新疑问列表"
-            >
-              <RefreshCw className="h-4 w-4" />
-            </Button>
+            <div className="flex items-center gap-2">
+              {previewQuestions.length > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleNoConfusion}
+                  className="h-8 px-3 text-green-600 border-green-200 hover:bg-green-50 hover:border-green-300 dark:text-green-400 dark:border-green-900 dark:hover:bg-green-950/30"
+                >
+                  没有疑惑
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={refreshQuestions}
+                className="h-8 px-2"
+                title="刷新疑问列表"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
+
+          {/* 没有疑惑的提示消息 */}
+          {noConfusionMessage && (
+            <div className="p-3 rounded-lg bg-green-50 border border-green-200 dark:bg-green-950/30 dark:border-green-900">
+              <div className="flex items-center gap-2 text-green-700 dark:text-green-400">
+                <div className="h-5 w-5 rounded-full bg-green-200 dark:bg-green-900 flex items-center justify-center">
+                  <svg className="h-3 w-3 text-green-700 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+                <span className="text-sm font-medium">太棒了！你已经掌握了这些知识，继续保持！</span>
+              </div>
+            </div>
+          )}
 
           <Separator />
 
@@ -740,6 +781,16 @@ export default function InClassModule() {
                   <HelpCircle className="h-8 w-8 mb-2 opacity-50" />
                   <p className="text-sm">暂无预习疑问</p>
                   <p className="text-xs mt-1">请先在课前模块添加疑问</p>
+                  {!noConfusionMessage && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleNoConfusion}
+                      className="mt-3 h-8 px-3 text-green-600 border-green-200 hover:bg-green-50 hover:border-green-300 dark:text-green-400 dark:border-green-900 dark:hover:bg-green-950/30"
+                    >
+                      没有疑惑
+                    </Button>
+                  )}
                 </div>
               ) : (
                 previewQuestions.map((question) => (

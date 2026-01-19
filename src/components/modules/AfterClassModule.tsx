@@ -42,13 +42,38 @@ const REVIEW_TASKS = [
   { id: '5', text: '预习下一课内容', completed: false },
 ];
 
-// 拓展资料
+// 拓展资料 - 使用真实的教育资源链接
 const EXTENDED_RESOURCES = [
-  { id: '1', title: '作者生平详细介绍', type: '文章', url: '#' },
-  { id: '2', title: '相关历史背景', type: '视频', url: '#' },
-  { id: '3', title: '同类文学作品对比', type: '文章', url: '#' },
-  { id: '4', title: '名篇赏析音频', type: '音频', url: '#' },
-  { id: '5', title: '拓展阅读书目', type: '书单', url: '#' },
+  {
+    id: '1',
+    title: '高中语文课本经典篇目赏析',
+    type: '文章',
+    url: 'https://www.pep.com.cn/gzyw/'
+  },
+  {
+    id: '2',
+    title: '央视《百家讲坛》名师讲堂',
+    type: '视频',
+    url: 'https://tv.cctv.com/lm/bjjt/'
+  },
+  {
+    id: '3',
+    title: '中国古典文学名著选读',
+    type: '文章',
+    url: 'https://www.guoxue.com/'
+  },
+  {
+    id: '4',
+    title: '有声书·经典诗词朗诵',
+    type: '音频',
+    url: 'https://www.ximalaya.com/youshengshu/xiandaiwenxue/'
+  },
+  {
+    id: '5',
+    title: '教育部推荐中学生必读书目',
+    type: '书单',
+    url: 'http://www.moe.gov.cn/'
+  },
 ];
 
 // 错题分类
@@ -65,6 +90,11 @@ export default function AfterClassModule() {
   const [mistakes, setMistakes] = useState<any[]>([]);
   const [newMistake, setNewMistake] = useState({ question: '', answer: '', type: '' });
   const [selectedType, setSelectedType] = useState('');
+  const [customResources, setCustomResources] = useState<any[]>([]);
+  const [showAddResource, setShowAddResource] = useState(false);
+  const [newResource, setNewResource] = useState({ title: '', type: '', url: '' });
+
+  const resourceTypes = ['文章', '视频', '音频', '书单', '其他'];
 
   const toggleTask = (taskId: string) => {
     setCompletedTasks(prev => {
@@ -108,6 +138,28 @@ export default function AfterClassModule() {
       mistakes.map(m => (m.id === id ? { ...m, reviewed: !m.reviewed } : m))
     );
   };
+
+  const addCustomResource = () => {
+    if (newResource.title.trim() && newResource.type && newResource.url.trim()) {
+      setCustomResources([
+        ...customResources,
+        {
+          id: Date.now(),
+          title: newResource.title,
+          type: newResource.type,
+          url: newResource.url,
+        },
+      ]);
+      setNewResource({ title: '', type: '', url: '' });
+      setShowAddResource(false);
+    }
+  };
+
+  const deleteCustomResource = (id: number) => {
+    setCustomResources(customResources.filter(r => r.id !== id));
+  };
+
+  const allResources = [...EXTENDED_RESOURCES, ...customResources];
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -181,45 +233,117 @@ export default function AfterClassModule() {
       {/* 中间：拓展资料 */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BookOpen className="h-5 w-5" />
-            拓展资料
+          <CardTitle className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5" />
+              拓展资料
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowAddResource(!showAddResource)}
+              className="h-8 px-2"
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
           </CardTitle>
           <CardDescription>推荐相关学习资源，拓展知识面</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
+          {/* 添加自定义资料 */}
+          {showAddResource && (
+            <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 space-y-3">
+              <Input
+                placeholder="资料标题..."
+                value={newResource.title}
+                onChange={(e) => setNewResource({ ...newResource, title: e.target.value })}
+              />
+              <Select
+                value={newResource.type}
+                onValueChange={(value) => setNewResource({ ...newResource, type: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="选择类型" />
+                </SelectTrigger>
+                <SelectContent>
+                  {resourceTypes.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {type}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input
+                placeholder="资料链接 (https://...)"
+                value={newResource.url}
+                onChange={(e) => setNewResource({ ...newResource, url: e.target.value })}
+              />
+              <div className="flex gap-2">
+                <Button onClick={addCustomResource} className="flex-1">
+                  添加资料
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setShowAddResource(false);
+                    setNewResource({ title: '', type: '', url: '' });
+                  }}
+                >
+                  取消
+                </Button>
+              </div>
+            </div>
+          )}
+
           <ScrollArea className="h-[500px]">
             <div className="space-y-3 pr-4">
-              {EXTENDED_RESOURCES.map((resource) => (
-                <a
-                  key={resource.id}
-                  href={resource.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block p-4 rounded-lg border bg-white dark:bg-gray-800 hover:shadow-md transition-shadow group"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1">
-                      <h4 className="font-medium text-sm mb-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                        {resource.title}
-                      </h4>
-                      <Badge variant="outline" className="text-xs">
-                        {resource.type}
-                      </Badge>
+              {allResources.length === 0 ? (
+                <div className="text-center py-12 text-gray-400">
+                  <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                  <p>暂无拓展资料</p>
+                  <p className="text-xs mt-2">点击右上角 + 添加资料</p>
+                </div>
+              ) : (
+                allResources.map((resource) => (
+                  <a
+                    key={resource.id}
+                    href={resource.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block p-4 rounded-lg border bg-white dark:bg-gray-800 hover:shadow-md transition-shadow group"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <h4 className="font-medium text-sm mb-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">
+                          {resource.title}
+                        </h4>
+                        <Badge variant="outline" className="text-xs">
+                          {resource.type}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <ExternalLink className="h-4 w-4 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 mt-1" />
+                        {customResources.find((r) => r.id === resource.id) && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              deleteCustomResource(resource.id);
+                            }}
+                            className="h-6 w-6 p-0 text-red-500 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    <ExternalLink className="h-4 w-4 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 flex-shrink-0 mt-1" />
-                  </div>
-                </a>
-              ))}
+                  </a>
+                ))
+              )}
             </div>
           </ScrollArea>
-
-          <div className="pt-4">
-            <Button variant="outline" className="w-full">
-              <Plus className="h-4 w-4 mr-2" />
-              获取更多资料
-            </Button>
-          </div>
         </CardContent>
       </Card>
 

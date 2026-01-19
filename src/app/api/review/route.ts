@@ -33,14 +33,20 @@ export async function POST(request: NextRequest) {
       const task = await reviewManager.createReviewTask(rest);
       return NextResponse.json(task, { status: 201 });
     } else if (type === 'mistake') {
+      console.log('Creating mistake with data:', rest);
       const mistake = await reviewManager.createMistake(rest);
+      console.log('Created mistake:', mistake);
       return NextResponse.json(mistake, { status: 201 });
     }
 
     return NextResponse.json({ error: 'Invalid type' }, { status: 400 });
   } catch (error) {
     console.error('Error creating review data:', error);
-    return NextResponse.json({ error: 'Failed to create review data' }, { status: 500 });
+    if (error instanceof Error) {
+      console.error('Error details:', error.message);
+      console.error('Error stack:', error.stack);
+    }
+    return NextResponse.json({ error: 'Failed to create review data', details: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });
   }
 }
 

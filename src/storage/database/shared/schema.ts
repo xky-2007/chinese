@@ -218,8 +218,6 @@ export const mistakes = pgTable(
     lessonId: varchar("lesson_id", { length: 36 }),
     question: text("question").notNull(),
     answer: text("answer").notNull(),
-    type: varchar("type", { length: 50 }).notNull(),
-    color: varchar("color", { length: 50 }).notNull(),
     reviewed: boolean("reviewed").default(false).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -227,7 +225,6 @@ export const mistakes = pgTable(
   },
   (table) => ({
     lessonIdIdx: index("mistakes_lesson_id_idx").on(table.lessonId),
-    typeIdx: index("mistakes_type_idx").on(table.type),
   })
 );
 
@@ -235,8 +232,6 @@ export const insertMistakeSchema = createCoercedInsertSchema(mistakes).pick({
   lessonId: true,
   question: true,
   answer: true,
-  type: true,
-  color: true,
   reviewed: true,
 });
 

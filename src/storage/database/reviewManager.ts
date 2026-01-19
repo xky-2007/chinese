@@ -68,11 +68,6 @@ export class ReviewManager {
       .where(eq(mistakes.lessonId, lessonId));
   }
 
-  async getMistakesByType(type: string): Promise<Mistake[]> {
-    const db = await getDb();
-    return db.select().from(mistakes).where(eq(mistakes.type, type));
-  }
-
   async updateMistakeReviewed(id: string, reviewed: boolean): Promise<Mistake | null> {
     const db = await getDb();
     const [mistake] = await db

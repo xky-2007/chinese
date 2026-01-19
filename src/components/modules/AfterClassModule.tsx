@@ -245,7 +245,7 @@ export default function AfterClassModule() {
     }
   };
 
-  const deleteMistake = async (id: number) => {
+  const deleteMistake = async (id: string) => {
     try {
       const response = await fetch(`/api/review?id=${id}&type=mistake`, {
         method: 'DELETE',
@@ -261,7 +261,7 @@ export default function AfterClassModule() {
     }
   };
 
-  const toggleReviewed = async (id: number) => {
+  const toggleReviewed = async (id: string) => {
     try {
       const mistake = mistakes.find(m => m.id === id);
       if (!mistake) return;

@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Plus, Book, FileText, HelpCircle, Check, Trash2, Save, Loader2, Sparkles, Mic, Play, Pause, Volume2, Settings2, FileText as FileIcon } from 'lucide-react';
+import { Search, Plus, Book, FileText, HelpCircle, Check, Trash2, Save, Loader2, Sparkles, Mic, ExternalLink, FileText as FileIcon } from 'lucide-react';
 
 // 课文分类
 const LESSON_CATEGORIES = ['诗词', '散文', '古文', '现代文', '议论文', '说明文', '小说'];
@@ -27,16 +27,12 @@ export default function BeforeClassModule() {
   const [isGenerating, setIsGenerating] = useState(false);
 
   // 朗读功能状态
-  const [lessonContent, setLessonContent] = useState('');
-  const [speechRate, setSpeechRate] = useState(0);
-  const [loudnessRate, setLoudnessRate] = useState(0);
-  const [isGeneratingAudio, setIsGeneratingAudio] = useState(false);
-  const [audioUri, setAudioUri] = useState('');
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [readingLinks, setReadingLinks] = useState<any[]>([]);
+  const [isSearchingReading, setIsSearchingReading] = useState(false);
 
   // 添加自定义课文表单状态
   const [showAddLesson, setShowAddLesson] = useState(false);
-  const [newLesson, setNewLesson] = useState({ title: '', author: '', category: '', content: '' });
+  const [newLesson, setNewLesson] = useState({ title: '', author: '', category: '' });
 
   // 预习清单模板
   // 生成预习清单模板
@@ -50,17 +46,16 @@ export default function BeforeClassModule() {
 
   // 添加自定义课文
   const addCustomLesson = () => {
-    if (newLesson.title.trim() && newLesson.author.trim() && newLesson.category && newLesson.content.trim()) {
+    if (newLesson.title.trim() && newLesson.author.trim() && newLesson.category) {
       const lesson = {
         id: Date.now(),
         title: newLesson.title,
         author: newLesson.author,
         category: newLesson.category,
-        content: newLesson.content,
         createdAt: new Date().toLocaleString(),
       };
       setCustomLessons([...customLessons, lesson]);
-      setNewLesson({ title: '', author: '', category: '', content: '' });
+      setNewLesson({ title: '', author: '', category: '' });
       setShowAddLesson(false);
     }
   };
@@ -82,15 +77,8 @@ export default function BeforeClassModule() {
     setCompletedTasks(new Set());
     // 自动生成生字词和知识点
     generateStudyContent(lesson);
-    // 自动填充课文内容
-    setLessonContent(lesson.content || '');
-    // 清空之前的音频
-    setAudioUri('');
-    setIsPlaying(false);
-    // 自动生成朗读音频
-    if (lesson.content && lesson.content.trim()) {
-      generateAudio(lesson.content);
-    }
+    // 搜索朗读链接
+    searchReadingLinks(lesson);
   };
 
   // 生成生字词和知识点（流式输出）
@@ -154,51 +142,37 @@ export default function BeforeClassModule() {
     }
   };
 
-  // 生成朗读音频
-  const generateAudio = async (content?: string) => {
-    const textToRead = content || lessonContent;
-
-    if (!textToRead || !textToRead.trim()) {
-      return;
-    }
-
-    setIsGeneratingAudio(true);
-    setAudioUri('');
-    setIsPlaying(false);
+  // 搜索朗读链接
+  const searchReadingLinks = async (lesson: any) => {
+    setIsSearchingReading(true);
+    setReadingLinks([]);
 
     try {
-      const response = await fetch('/api/generate-audio', {
+      const response = await fetch('/api/search-reading-links', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          text: textToRead,
-          speaker: 'zh_female_xueayi_saturn_bigtts', // 默认使用儿童有声书音色
-          speechRate,
-          loudnessRate,
+          lessonTitle: lesson.title,
+          lessonAuthor: lesson.author,
+          lessonCategory: lesson.category,
         }),
       });
 
       const result = await response.json();
 
-      if (result.success) {
-        setAudioUri(result.audioUri);
+      if (result.success && result.data.readingLinks.length > 0) {
+        setReadingLinks(result.data.readingLinks);
+      } else {
+        setReadingLinks([]);
       }
     } catch (error) {
-      console.error('生成音频失败:', error);
+      console.error('搜索朗读链接失败:', error);
+      setReadingLinks([]);
     } finally {
-      setIsGeneratingAudio(false);
+      setIsSearchingReading(false);
     }
-  };
-
-  // 播放音频
-  const playAudio = () => {
-    if (!audioUri) return;
-    const audio = new Audio(audioUri);
-    audio.onended = () => setIsPlaying(false);
-    audio.play();
-    setIsPlaying(true);
   };
 
   const toggleTask = (taskId: string) => {
@@ -266,13 +240,6 @@ export default function BeforeClassModule() {
                   value={newLesson.author}
                   onChange={(e) => setNewLesson({ ...newLesson, author: e.target.value })}
                 />
-                <Textarea
-                  placeholder="请输入课文内容..."
-                  value={newLesson.content}
-                  onChange={(e) => setNewLesson({ ...newLesson, content: e.target.value })}
-                  rows={6}
-                  className="resize-none"
-                />
                 <Select
                   value={newLesson.category}
                   onValueChange={(value) => setNewLesson({ ...newLesson, category: value })}
@@ -297,7 +264,7 @@ export default function BeforeClassModule() {
                     variant="outline"
                     onClick={() => {
                       setShowAddLesson(false);
-                      setNewLesson({ title: '', author: '', category: '', content: '' });
+                      setNewLesson({ title: '', author: '', category: '' });
                     }}
                   >
                     取消
@@ -384,7 +351,7 @@ export default function BeforeClassModule() {
               <Mic className="h-5 w-5" />
               课文朗读
             </CardTitle>
-            <CardDescription>根据选择的课文自动生成情感朗读</CardDescription>
+            <CardDescription>根据选择的课文自动搜索朗读资源</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* 当前课文信息 */}
@@ -408,111 +375,66 @@ export default function BeforeClassModule() {
               </div>
             )}
 
-            {/* 情感参数设置 */}
-            {selectedLesson && (
-              <div className="p-4 rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/30 dark:to-pink-950/30 border border-purple-200 dark:border-purple-900 space-y-4">
-                <div className="flex items-center gap-2 text-sm font-medium text-purple-700 dark:text-purple-300">
-                  <Settings2 className="h-4 w-4" />
-                  情感参数设置
-                </div>
-
-                {/* 语速调整 */}
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <Label className="text-sm">语速</Label>
-                    <span className="text-xs text-gray-500">
-                      {speechRate < 0 ? '慢速' : speechRate > 0 ? '快速' : '正常'}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="-50"
-                    max="50"
-                    step="10"
-                    value={speechRate}
-                    onChange={(e) => setSpeechRate(Number(e.target.value))}
-                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
-                  />
-                </div>
-
-                {/* 音量调整 */}
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <Label className="text-sm">音量</Label>
-                    <span className="text-xs text-gray-500">
-                      {loudnessRate < 0 ? '小声' : loudnessRate > 0 ? '大声' : '正常'}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="-50"
-                    max="50"
-                    step="10"
-                    value={loudnessRate}
-                    onChange={(e) => setLoudnessRate(Number(e.target.value))}
-                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
-                  />
-                </div>
+            {/* 搜索中状态 */}
+            {selectedLesson && isSearchingReading && (
+              <div className="flex items-center justify-center py-8 text-gray-400">
+                <Loader2 className="h-6 w-6 mr-2 animate-spin" />
+                <span>正在搜索朗读资源...</span>
               </div>
             )}
 
-            {/* 生成按钮 */}
-            {selectedLesson && (
-              <Button
-                onClick={() => generateAudio()}
-                disabled={isGeneratingAudio}
-                className="w-full"
-                size="lg"
-              >
-                {isGeneratingAudio ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    正在生成音频...
-                  </>
-                ) : (
-                  <>
-                    <Mic className="h-4 w-4 mr-2" />
-                    生成朗读音频
-                  </>
-                )}
-              </Button>
-            )}
-
-            {/* 播放控制 */}
-            {audioUri && (
-              <div className="p-4 rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900 space-y-3">
+            {/* 朗读链接列表 */}
+            {selectedLesson && !isSearchingReading && readingLinks.length > 0 && (
+              <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-green-700 dark:text-green-300">
-                    <Volume2 className="h-4 w-4" />
-                    <span className="text-sm font-medium">音频已生成</span>
-                  </div>
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    找到 {readingLinks.length} 个朗读资源
+                  </span>
                   <Button
                     size="sm"
-                    variant={isPlaying ? 'default' : 'outline'}
-                    onClick={playAudio}
-                    disabled={isPlaying}
+                    variant="outline"
+                    onClick={() => searchReadingLinks(selectedLesson)}
                   >
-                    {isPlaying ? (
-                      <>
-                        <Pause className="h-4 w-4 mr-2" />
-                        播放中
-                      </>
-                    ) : (
-                      <>
-                        <Play className="h-4 w-4 mr-2" />
-                        播放
-                      </>
-                    )}
+                    <Search className="h-3 w-3 mr-1" />
+                    重新搜索
                   </Button>
                 </div>
-                <a
-                  href={audioUri}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
-                >
-                  点击下载音频文件
-                </a>
+                {readingLinks.map((link, index) => (
+                  <div
+                    key={index}
+                    className="p-4 rounded-lg border border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-700 transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <h4 className="text-sm font-medium flex-1 line-clamp-2">
+                        {link.title}
+                      </h4>
+                      <Badge variant="outline" className="text-xs flex-shrink-0">
+                        {link.siteName || '来源'}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-3 line-clamp-2">
+                      {link.snippet}
+                    </p>
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
+                    >
+                      <ExternalLink className="h-3 w-3 mr-1" />
+                      打开朗读链接
+                    </a>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 无搜索结果 */}
+            {selectedLesson && !isSearchingReading && readingLinks.length === 0 && (
+              <div className="text-center py-8 text-gray-400">
+                <Search className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                <p>未找到相关朗读资源</p>
+                <p className="text-xs mt-2">可以尝试修改课文标题后重新搜索</p>
               </div>
             )}
           </CardContent>

@@ -237,8 +237,19 @@ export default function AfterClassModule() {
     // 按分隔线分割成多个题目
     const questions = content.split('---').filter(q => q.trim());
 
+    console.log('========== 开始解析题目 ==========');
+    console.log('原始内容长度:', content.length);
+    console.log('分割后的题目数量:', questions.length);
+    console.log('第一道题内容预览:', questions[0]?.substring(0, 200));
+
     return questions.map((q, index) => {
       const lines = q.split('\n').filter(line => line.trim());
+
+      console.log(`\n--- 解析第 ${index + 1} 道题 ---`);
+      console.log('题目内容预览:', q.substring(0, 300));
+      console.log('有效行数:', lines.length);
+      console.log('前5行内容:', lines.slice(0, 5));
+
       let question: any = {
         id: index + 1,
         type: '',
@@ -341,11 +352,13 @@ export default function AfterClassModule() {
               letter: optionLetter,
               content: optionContent
             });
+            console.log(`  → 识别到选项: ${optionLetter}. ${optionContent.substring(0, 20)}...`);
             return;
           }
 
           // 如果已经在选项区域，检查是否继续选项的多行内容
           if (isInOptions) {
+            console.log(`  → 选项续行: ${cleanedLine.substring(0, 20)}...`);
             // 只有当这行不以特殊标记开头时，才作为续行
             if (!cleanedLine.match(/^([A-D])[.、]/) &&
                 !cleanedLine.startsWith('【答案】') &&
@@ -373,6 +386,17 @@ export default function AfterClassModule() {
       if (explanationLines.length > 0) {
         question.explanation = explanationLines.join('\n');
       }
+
+      // 调试：打印解析结果
+      console.log(`题目 ${question.id} 解析结果:`, {
+        type: question.type,
+        hasStem: !!question.stem,
+        hasAnswer: !!question.answer,
+        optionsCount: question.options.length,
+        options: question.options.map((o: any) => `${o.letter}: ${o.content.substring(0, 20)}...`),
+        hasReferenceAnswer: !!question.referenceAnswer,
+        hasExplanation: !!question.explanation
+      });
 
       return question;
     });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Plus, Book, FileText, HelpCircle, Check, Trash2, Save } from 'lucide-react';
+import { Search, Plus, Book, FileText, HelpCircle, Check, Trash2, Save, Loader2, Sparkles } from 'lucide-react';
 
 // 课文分类
 const LESSON_CATEGORIES = ['诗词', '散文', '古文', '现代文', '议论文', '说明文', '小说'];
@@ -23,6 +23,8 @@ export default function BeforeClassModule() {
   const [questions, setQuestions] = useState<any[]>([]);
   const [newQuestion, setNewQuestion] = useState('');
   const [completedTasks, setCompletedTasks] = useState<Set<string>>(new Set());
+  const [generatedContent, setGeneratedContent] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
 
   // 添加自定义课文表单状态
   const [showAddLesson, setShowAddLesson] = useState(false);
@@ -69,6 +71,69 @@ export default function BeforeClassModule() {
     setSelectedLesson(lesson);
     setPreviewList(generatePreviewList(lesson));
     setCompletedTasks(new Set());
+    // 自动生成生字词和知识点
+    generateStudyContent(lesson);
+  };
+
+  // 生成生字词和知识点（流式输出）
+  const generateStudyContent = async (lesson: any) => {
+    setIsGenerating(true);
+    setGeneratedContent('');
+
+    try {
+      const response = await fetch('/api/generate-study-content', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          lessonTitle: lesson.title,
+          lessonAuthor: lesson.author,
+          lessonCategory: lesson.category,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('生成失败');
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+
+      if (!reader) {
+        throw new Error('无法读取响应');
+      }
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n');
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6);
+            if (data === '[DONE]') {
+              break;
+            }
+            try {
+              const parsed = JSON.parse(data);
+              if (parsed.content) {
+                setGeneratedContent((prev) => prev + parsed.content);
+              }
+            } catch (e) {
+              console.error('解析数据失败:', e);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error('生成内容失败:', error);
+      setGeneratedContent('生成失败，请稍后重试');
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   const toggleTask = (taskId: string) => {
@@ -290,25 +355,68 @@ export default function BeforeClassModule() {
         </Card>
       </div>
 
-      {/* 右侧：生字词查询与疑问提交 */}
+      {/* 右侧：生字词与知识点展示、疑问提交 */}
       <div className="space-y-6">
-        {/* 生字词查询 */}
+        {/* 生字词与知识点 */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Search className="h-5 w-5" />
-              生字词查询
+              <Sparkles className="h-5 w-5" />
+              生字词与知识点
             </CardTitle>
-            <CardDescription>快速查找生字词的释义</CardDescription>
+            <CardDescription>
+              {isGenerating ? '正在生成内容...' : '根据课文自动生成的学习要点'}
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex gap-2">
-              <Input placeholder="输入生字或词语..." />
-              <Button>查询</Button>
-            </div>
-            <div className="p-4 rounded-lg bg-gray-50 dark:bg-gray-800 text-sm">
-              <p className="text-gray-400 text-center">查询结果将显示在这里</p>
-            </div>
+          <CardContent>
+            {isGenerating && (
+              <div className="flex items-center justify-center py-8 text-gray-400">
+                <Loader2 className="h-6 w-6 mr-2 animate-spin" />
+                <span>AI 正在分析课文，生成生字词和知识点...</span>
+              </div>
+            )}
+
+            {!selectedLesson && !isGenerating && (
+              <div className="text-center py-8 text-gray-400">
+                <Sparkles className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                <p>请先选择课文</p>
+              </div>
+            )}
+
+            {selectedLesson && !isGenerating && generatedContent && (
+              <div className="prose prose-sm dark:prose-invert max-w-none">
+                {generatedContent.split('\n').map((line, index) => {
+                  if (line.startsWith('##')) {
+                    return (
+                      <h3 key={index} className="text-lg font-bold mt-6 mb-3 text-blue-600 dark:text-blue-400">
+                        {line.replace(/##\s*/, '')}
+                      </h3>
+                    );
+                  } else if (line.startsWith('###')) {
+                    return (
+                      <h4 key={index} className="text-md font-semibold mt-4 mb-2 text-gray-700 dark:text-gray-300">
+                        {line.replace(/###\s*/, '')}
+                      </h4>
+                    );
+                  } else if (line.startsWith('-')) {
+                    return (
+                      <li key={index} className="ml-4 list-disc text-gray-600 dark:text-gray-400 mb-1">
+                        {line.replace(/-\s*/, '')}
+                      </li>
+                    );
+                  } else if (line.startsWith('---')) {
+                    return <hr key={index} className="my-4 border-gray-200 dark:border-gray-700" />;
+                  } else if (line.trim()) {
+                    return (
+                      <p key={index} className="text-gray-600 dark:text-gray-400 mb-2 leading-relaxed">
+                        {line}
+                      </p>
+                    );
+                  }
+                  return null;
+                })}
+              </div>
+            )}
           </CardContent>
         </Card>
 

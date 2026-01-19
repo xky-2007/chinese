@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,14 +23,21 @@ import {
 import {
   CheckCircle2,
   ExternalLink,
-  BookOpen,
   Trash2,
   Plus,
-  Upload,
   AlertCircle,
   Award,
-  Calendar,
   TrendingUp,
+  Loader2,
+  Sparkles,
+  RefreshCw,
+  FileText,
+  HelpCircle,
+  CircleCheck,
+  CircleX,
+  Eye,
+  EyeOff,
+  Calendar,
 } from 'lucide-react';
 
 // 复习任务
@@ -40,40 +47,6 @@ const REVIEW_TASKS = [
   { id: '3', text: '完成课后习题', completed: false },
   { id: '4', text: '背诵重点段落', completed: false },
   { id: '5', text: '预习下一课内容', completed: false },
-];
-
-// 拓展资料 - 使用真实的教育资源链接
-const EXTENDED_RESOURCES = [
-  {
-    id: '1',
-    title: '高中语文课本经典篇目赏析',
-    type: '文章',
-    url: 'https://www.pep.com.cn/gzyw/'
-  },
-  {
-    id: '2',
-    title: '央视《百家讲坛》名师讲堂',
-    type: '视频',
-    url: 'https://tv.cctv.com/lm/bjjt/'
-  },
-  {
-    id: '3',
-    title: '中国古典文学名著选读',
-    type: '文章',
-    url: 'https://www.guoxue.com/'
-  },
-  {
-    id: '4',
-    title: '有声书·经典诗词朗诵',
-    type: '音频',
-    url: 'https://www.ximalaya.com/youshengshu/xiandaiwenxue/'
-  },
-  {
-    id: '5',
-    title: '教育部推荐中学生必读书目',
-    type: '书单',
-    url: 'http://www.moe.gov.cn/'
-  },
 ];
 
 // 错题分类
@@ -90,11 +63,123 @@ export default function AfterClassModule() {
   const [mistakes, setMistakes] = useState<any[]>([]);
   const [newMistake, setNewMistake] = useState({ question: '', answer: '', type: '' });
   const [selectedType, setSelectedType] = useState('');
-  const [customResources, setCustomResources] = useState<any[]>([]);
-  const [showAddResource, setShowAddResource] = useState(false);
-  const [newResource, setNewResource] = useState({ title: '', type: '', url: '' });
 
-  const resourceTypes = ['文章', '视频', '音频', '书单', '其他'];
+  // 课文选择和阅读理解题相关状态
+  const [customLessons, setCustomLessons] = useState<any[]>([]);
+  const [selectedLesson, setSelectedLesson] = useState<any>(null);
+  const [comprehensionQuestions, setComprehensionQuestions] = useState('');
+  const [isGeneratingQuestions, setIsGeneratingQuestions] = useState(false);
+  const [userAnswers, setUserAnswers] = useState<{ [key: number]: string }>({});
+  const [showAnswers, setShowAnswers] = useState<{ [key: number]: boolean }>({});
+  const [showAllAnswers, setShowAllAnswers] = useState(false);
+
+  // 从本地存储加载课文列表
+  useEffect(() => {
+    const loadLessons = () => {
+      const storedLessons = localStorage.getItem('customLessons');
+      if (storedLessons) {
+        setCustomLessons(JSON.parse(storedLessons));
+      }
+    };
+
+    loadLessons();
+
+    // 加载上次选择的课文
+    const storedSelectedLesson = localStorage.getItem('selectedLesson');
+    if (storedSelectedLesson) {
+      const lesson = JSON.parse(storedSelectedLesson);
+      setSelectedLesson(lesson);
+    }
+  }, []);
+
+  // 刷新课文列表
+  const refreshLessons = () => {
+    const storedLessons = localStorage.getItem('customLessons');
+    if (storedLessons) {
+      setCustomLessons(JSON.parse(storedLessons));
+    } else {
+      setCustomLessons([]);
+    }
+  };
+
+  // 生成阅读理解题
+  const generateComprehensionQuestions = async () => {
+    if (!selectedLesson) return;
+
+    setIsGeneratingQuestions(true);
+    setComprehensionQuestions('');
+    setUserAnswers({});
+    setShowAnswers({});
+    setShowAllAnswers(false);
+
+    try {
+      const response = await fetch('/api/generate-reading-comprehension', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          lessonTitle: selectedLesson.title,
+          lessonAuthor: selectedLesson.author,
+          lessonCategory: selectedLesson.category,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('生成失败');
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+
+      if (!reader) {
+        throw new Error('无法读取响应');
+      }
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n');
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6);
+            if (data === '[DONE]') {
+              break;
+            }
+            try {
+              const parsed = JSON.parse(data);
+              if (parsed.content) {
+                setComprehensionQuestions((prev) => prev + parsed.content);
+              }
+            } catch (e) {
+              console.error('解析数据失败:', e);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error('生成阅读理解题失败:', error);
+      setComprehensionQuestions('生成失败，请稍后重试');
+    } finally {
+      setIsGeneratingQuestions(false);
+    }
+  };
+
+  // 保存课文选择
+  const handleSelectLesson = (lessonId: string) => {
+    const lesson = customLessons.find(l => l.id === parseInt(lessonId));
+    if (lesson) {
+      setSelectedLesson(lesson);
+      // 清空之前的题目
+      setComprehensionQuestions('');
+      setUserAnswers({});
+      setShowAnswers({});
+      setShowAllAnswers(false);
+    }
+  };
 
   const toggleTask = (taskId: string) => {
     setCompletedTasks(prev => {
@@ -139,27 +224,21 @@ export default function AfterClassModule() {
     );
   };
 
-  const addCustomResource = () => {
-    if (newResource.title.trim() && newResource.type && newResource.url.trim()) {
-      setCustomResources([
-        ...customResources,
-        {
-          id: Date.now(),
-          title: newResource.title,
-          type: newResource.type,
-          url: newResource.url,
-        },
-      ]);
-      setNewResource({ title: '', type: '', url: '' });
-      setShowAddResource(false);
+  // 切换显示答案
+  const toggleShowAnswer = (questionNum: number) => {
+    setShowAnswers(prev => ({
+      ...prev,
+      [questionNum]: !prev[questionNum]
+    }));
+  };
+
+  // 显示所有答案
+  const toggleShowAllAnswers = () => {
+    setShowAllAnswers(!showAllAnswers);
+    if (!showAllAnswers) {
+      setShowAnswers({});
     }
   };
-
-  const deleteCustomResource = (id: number) => {
-    setCustomResources(customResources.filter(r => r.id !== id));
-  };
-
-  const allResources = [...EXTENDED_RESOURCES, ...customResources];
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -230,161 +309,239 @@ export default function AfterClassModule() {
         </CardContent>
       </Card>
 
-      {/* 中间：拓展资料 */}
-      <Card>
+      {/* 中间：阅读理解题 */}
+      <Card className="lg:col-span-2">
         <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-5 w-5" />
-              拓展资料
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowAddResource(!showAddResource)}
-              className="h-8 px-2"
-            >
-              <Plus className="h-4 w-4" />
-            </Button>
+          <CardTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            阅读理解题
           </CardTitle>
-          <CardDescription>推荐相关学习资源，拓展知识面</CardDescription>
+          <CardDescription>根据课文自动生成阅读理解题，检验学习效果</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
-          {/* 添加自定义资料 */}
-          {showAddResource && (
-            <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 space-y-3">
-              <Input
-                placeholder="资料标题..."
-                value={newResource.title}
-                onChange={(e) => setNewResource({ ...newResource, title: e.target.value })}
-              />
-              <Select
-                value={newResource.type}
-                onValueChange={(value) => setNewResource({ ...newResource, type: value })}
+        <CardContent className="space-y-4">
+          {/* 课文选择 */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-medium">选择课文</label>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={refreshLessons}
+                className="h-8 px-2"
+                title="刷新课文列表"
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="选择类型" />
-                </SelectTrigger>
-                <SelectContent>
-                  {resourceTypes.map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {type}
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+            </div>
+            <Select
+              value={selectedLesson?.id?.toString() || ''}
+              onValueChange={handleSelectLesson}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="请先在课前模块添加课文" />
+              </SelectTrigger>
+              <SelectContent>
+                {customLessons.length === 0 ? (
+                  <SelectItem value="none" disabled>
+                    暂无课文，请先在课前模块添加
+                  </SelectItem>
+                ) : (
+                  customLessons.map((lesson) => (
+                    <SelectItem key={lesson.id} value={lesson.id.toString()}>
+                      {lesson.title} - {lesson.author}
                     </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Input
-                placeholder="资料链接 (https://...)"
-                value={newResource.url}
-                onChange={(e) => setNewResource({ ...newResource, url: e.target.value })}
-              />
-              <div className="flex gap-2">
-                <Button onClick={addCustomResource} className="flex-1">
-                  添加资料
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setShowAddResource(false);
-                    setNewResource({ title: '', type: '', url: '' });
-                  }}
-                >
-                  取消
-                </Button>
-              </div>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {selectedLesson && (
+            <div className="flex items-center gap-2">
+              <Badge variant="outline">{selectedLesson.category}</Badge>
+              <Badge variant="secondary">{selectedLesson.author}</Badge>
             </div>
           )}
 
-          <ScrollArea className="h-[500px]">
-            <div className="space-y-3 pr-4">
-              {allResources.length === 0 ? (
-                <div className="text-center py-12 text-gray-400">
-                  <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                  <p>暂无拓展资料</p>
-                  <p className="text-xs mt-2">点击右上角 + 添加资料</p>
-                </div>
-              ) : (
-                allResources.map((resource) => (
-                  <a
-                    key={resource.id}
-                    href={resource.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block p-4 rounded-lg border bg-white dark:bg-gray-800 hover:shadow-md transition-shadow group"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex-1 min-w-0">
-                        <h4 className="font-medium text-sm mb-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">
-                          {resource.title}
-                        </h4>
-                        <Badge variant="outline" className="text-xs">
-                          {resource.type}
-                        </Badge>
-                      </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <ExternalLink className="h-4 w-4 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 mt-1" />
-                        {customResources.find((r) => r.id === resource.id) && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              deleteCustomResource(resource.id);
-                            }}
-                            className="h-6 w-6 p-0 text-red-500 hover:bg-red-50"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  </a>
-                ))
+          <Separator />
+
+          {/* 生成按钮 */}
+          {selectedLesson && (
+            <div className="flex gap-2">
+              <Button
+                onClick={generateComprehensionQuestions}
+                disabled={isGeneratingQuestions}
+                className="flex-1"
+              >
+                {isGeneratingQuestions ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    正在生成题目...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="mr-2 h-4 w-4" />
+                    生成阅读理解题
+                  </>
+                )}
+              </Button>
+              {comprehensionQuestions && (
+                <Button
+                  variant="outline"
+                  onClick={toggleShowAllAnswers}
+                >
+                  {showAllAnswers ? (
+                    <>
+                      <EyeOff className="mr-2 h-4 w-4" />
+                      隐藏答案
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="mr-2 h-4 w-4" />
+                      显示答案
+                    </>
+                  )}
+                </Button>
               )}
             </div>
+          )}
+
+          {/* 阅读理解题内容 */}
+          <ScrollArea className="h-[500px] rounded-md border p-4">
+            {isGeneratingQuestions && !comprehensionQuestions ? (
+              <div className="flex items-center justify-center h-full text-gray-400">
+                <Loader2 className="h-6 w-6 animate-spin mr-2" />
+                正在生成阅读理解题...
+              </div>
+            ) : comprehensionQuestions ? (
+              <div className="prose prose-sm dark:prose-invert max-w-none">
+                {(() => {
+                  let currentQuestionNum = 0;
+                  const paragraphs = comprehensionQuestions.split('\n');
+
+                  return paragraphs.map((paragraph, index) => {
+                    if (paragraph.startsWith('## 第')) {
+                      // 提取题号
+                      const match = paragraph.match(/第 (\d+) 题/);
+                      currentQuestionNum = match ? parseInt(match[1]) : index;
+
+                      return (
+                        <div key={index} className="mt-6 mb-4">
+                          <h2 className="text-lg font-semibold mb-3">
+                            {paragraph.replace('## ', '')}
+                          </h2>
+                        </div>
+                      );
+                    } else if (paragraph.startsWith('**题目内容**')) {
+                      return (
+                        <div key={index} className="mb-3 pl-2 border-l-4 border-blue-500">
+                          <p className="font-medium">{paragraph.replace('**题目内容**', '').trim()}</p>
+                        </div>
+                      );
+                    } else if (paragraph.match(/^[A-D]\./)) {
+                      // 选项
+                      const isHidden = showAllAnswers ? false : !showAnswers[currentQuestionNum];
+
+                      return (
+                        <div key={index} className="ml-6 my-1">
+                          <span className="text-gray-700 dark:text-gray-300">{paragraph}</span>
+                        </div>
+                      );
+                    } else if (paragraph.startsWith('**答案：**')) {
+                      const answerText = paragraph.replace('**答案：**', '').trim();
+                      const isHidden = showAllAnswers ? false : !showAnswers[currentQuestionNum];
+
+                      return (
+                        <div key={index} className="mt-3 p-3 bg-green-50 dark:bg-green-950/30 rounded-lg border border-green-200 dark:border-green-900">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-green-700 dark:text-green-400">答案：</span>
+                            {isHidden ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => toggleShowAnswer(currentQuestionNum)}
+                                className="h-6 px-2 text-sm"
+                              >
+                                <HelpCircle className="h-4 w-4 mr-1" />
+                                查看答案
+                              </Button>
+                            ) : (
+                              <span className="font-semibold text-green-800 dark:text-green-300">{answerText}</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    } else if (paragraph.startsWith('**解析：**')) {
+                      const isHidden = showAllAnswers ? false : !showAnswers[currentQuestionNum];
+
+                      if (isHidden) {
+                        return null;
+                      }
+
+                      return (
+                        <div key={index} className="mt-2 p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-900">
+                          <div className="flex items-start gap-2">
+                            <TrendingUp className="h-4 w-4 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                            <div className="flex-1">
+                              <span className="font-medium text-blue-700 dark:text-blue-400">解析：</span>
+                              <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">
+                                {paragraph.replace('**解析：**', '').trim()}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    } else if (paragraph.trim()) {
+                      return (
+                        <p key={index} className="my-2 text-gray-700 dark:text-gray-300 leading-relaxed">
+                          {paragraph}
+                        </p>
+                      );
+                    }
+                    return null;
+                  });
+                })()}
+              </div>
+            ) : selectedLesson ? (
+              <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                <FileText className="h-12 w-12 mb-2 opacity-50" />
+                <p className="text-sm">选择课文后，点击"生成阅读理解题"开始练习</p>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                <HelpCircle className="h-12 w-12 mb-2 opacity-50" />
+                <p className="text-sm">请先选择课文</p>
+              </div>
+            )}
           </ScrollArea>
         </CardContent>
       </Card>
 
-      {/* 右侧：错题整理 */}
+      {/* 右侧：错题本 */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <AlertCircle className="h-5 w-5" />
-            错题整理
+            错题本
           </CardTitle>
-          <CardDescription>记录并管理错题，针对性复习</CardDescription>
+          <CardDescription>记录错题，及时复习巩固</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* 添加错题 */}
-          <div className="space-y-3 p-4 rounded-lg bg-gray-50 dark:bg-gray-800">
-            <Textarea
-              placeholder="题目内容..."
+          <div className="space-y-2">
+            <Input
+              placeholder="题目..."
               value={newMistake.question}
-              onChange={(e) =>
-                setNewMistake({ ...newMistake, question: e.target.value })
-              }
-              rows={2}
-              className="text-sm"
+              onChange={(e) => setNewMistake({ ...newMistake, question: e.target.value })}
             />
             <Textarea
-              placeholder="错误原因 / 正确答案..."
+              placeholder="正确答案..."
               value={newMistake.answer}
-              onChange={(e) =>
-                setNewMistake({ ...newMistake, answer: e.target.value })
-              }
+              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNewMistake({ ...newMistake, answer: e.target.value })}
               rows={2}
-              className="text-sm"
             />
-            <Select
-              value={newMistake.type}
-              onValueChange={(value) =>
-                setNewMistake({ ...newMistake, type: value })
-              }
-            >
+            <Select value={newMistake.type} onValueChange={setSelectedType}>
               <SelectTrigger>
-                <SelectValue placeholder="选择错题分类" />
+                <SelectValue placeholder="选择分类" />
               </SelectTrigger>
               <SelectContent>
                 {ERROR_TYPES.map((type) => (
@@ -395,29 +552,26 @@ export default function AfterClassModule() {
               </SelectContent>
             </Select>
             <Button onClick={addMistake} className="w-full" disabled={!newMistake.question.trim() || !newMistake.answer.trim() || !newMistake.type}>
-              <Plus className="h-4 w-4 mr-2" />
               添加错题
             </Button>
           </div>
 
           <Separator />
 
-          {/* 错题列表 */}
-          <ScrollArea className="h-[300px]">
+          <ScrollArea className="h-[350px]">
             <div className="space-y-3 pr-4">
               {mistakes.length === 0 ? (
-                <div className="text-center py-8 text-gray-400">
-                  <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p className="text-sm">暂无错题记录</p>
+                <div className="text-center py-8 text-gray-400 text-sm">
+                  暂无错题记录
                 </div>
               ) : (
-                mistakes.map((mistake) => (
+                mistakes.map((mistake: any) => (
                   <div
                     key={mistake.id}
-                    className={`p-3 rounded-lg border ${
+                    className={`p-3 rounded-lg border transition-colors ${
                       mistake.reviewed
-                        ? 'bg-gray-50 dark:bg-gray-800 opacity-60'
-                        : 'bg-white dark:bg-gray-900'
+                        ? 'bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900'
+                        : 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2 mb-2">
@@ -427,13 +581,14 @@ export default function AfterClassModule() {
                           variant="ghost"
                           size="sm"
                           onClick={() => toggleReviewed(mistake.id)}
-                          className={`h-6 w-6 p-0 ${
-                            mistake.reviewed
-                              ? 'text-green-600 hover:bg-green-50'
-                              : 'text-gray-400 hover:text-green-600'
-                          }`}
+                          className="h-6 w-6 p-0"
+                          title={mistake.reviewed ? '标记为未复习' : '标记为已复习'}
                         >
-                          <CheckCircle2 className="h-3 w-3" />
+                          {mistake.reviewed ? (
+                            <CircleCheck className="h-3 w-3 text-green-600" />
+                          ) : (
+                            <CircleX className="h-3 w-3 text-red-600" />
+                          )}
                         </Button>
                         <Button
                           variant="ghost"
@@ -446,7 +601,8 @@ export default function AfterClassModule() {
                       </div>
                     </div>
                     <p className="text-sm font-medium mb-1">{mistake.question}</p>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">
+                    <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">
+                      <span className="font-medium">答案：</span>
                       {mistake.answer}
                     </p>
                     <div className="flex items-center gap-1 text-xs text-gray-400">
@@ -458,21 +614,6 @@ export default function AfterClassModule() {
               )}
             </div>
           </ScrollArea>
-
-          {/* 错题统计 */}
-          {mistakes.length > 0 && (
-            <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900">
-              <div className="flex items-center justify-between text-sm">
-                <div className="flex items-center gap-2 text-blue-700 dark:text-blue-400">
-                  <TrendingUp className="h-4 w-4" />
-                  <span className="font-medium">错题统计</span>
-                </div>
-                <div className="text-gray-600 dark:text-gray-400">
-                  总计: {mistakes.length} | 已复习: {mistakes.filter(m => m.reviewed).length}
-                </div>
-              </div>
-            </div>
-          )}
         </CardContent>
       </Card>
     </div>

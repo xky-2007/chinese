@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Plus, Book, FileText, HelpCircle, Check, Trash2, Save, Loader2, Sparkles, Mic, Play, Pause, Volume2, Settings2 } from 'lucide-react';
+import { Search, Plus, Book, FileText, HelpCircle, Check, Trash2, Save, Loader2, Sparkles, Mic, Play, Pause, Volume2, Settings2, FileText as FileIcon } from 'lucide-react';
 
 // 课文分类
 const LESSON_CATEGORIES = ['诗词', '散文', '古文', '现代文', '议论文', '说明文', '小说'];
@@ -28,28 +28,15 @@ export default function BeforeClassModule() {
 
   // 朗读功能状态
   const [lessonContent, setLessonContent] = useState('');
-  const [selectedVoice, setSelectedVoice] = useState('zh_female_xueayi_saturn_bigtts');
   const [speechRate, setSpeechRate] = useState(0);
   const [loudnessRate, setLoudnessRate] = useState(0);
   const [isGeneratingAudio, setIsGeneratingAudio] = useState(false);
   const [audioUri, setAudioUri] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
 
-  // 可用音色列表
-  const VOICES = [
-    { id: 'zh_female_xueayi_saturn_bigtts', name: '儿童有声书', desc: '温柔亲切，适合课文朗读' },
-    { id: 'zh_female_xiaohe_uranus_bigtts', name: '小禾', desc: '标准女声，通用性强' },
-    { id: 'zh_female_vv_uranus_bigtts', name: 'Vivi', desc: '中英双语，知性大方' },
-    { id: 'zh_male_m191_uranus_bigtts', name: '云舟', desc: '男声，沉稳厚重' },
-    { id: 'zh_male_taocheng_uranus_bigtts', name: '小天', desc: '男声，年轻活力' },
-    { id: 'zh_female_meilinvyou_saturn_bigtts', name: '迷人女友', desc: '柔美动人，情感丰富' },
-    { id: 'zh_male_dayi_saturn_bigtts', name: '大一', desc: '男声，视频配音' },
-    { id: 'saturn_zh_female_cancan_tob', name: '知性灿灿', desc: '知性优雅，适合散文' },
-  ];
-
   // 添加自定义课文表单状态
   const [showAddLesson, setShowAddLesson] = useState(false);
-  const [newLesson, setNewLesson] = useState({ title: '', author: '', category: '' });
+  const [newLesson, setNewLesson] = useState({ title: '', author: '', category: '', content: '' });
 
   // 预习清单模板
   // 生成预习清单模板
@@ -63,16 +50,17 @@ export default function BeforeClassModule() {
 
   // 添加自定义课文
   const addCustomLesson = () => {
-    if (newLesson.title.trim() && newLesson.author.trim() && newLesson.category) {
+    if (newLesson.title.trim() && newLesson.author.trim() && newLesson.category && newLesson.content.trim()) {
       const lesson = {
         id: Date.now(),
         title: newLesson.title,
         author: newLesson.author,
         category: newLesson.category,
+        content: newLesson.content,
         createdAt: new Date().toLocaleString(),
       };
       setCustomLessons([...customLessons, lesson]);
-      setNewLesson({ title: '', author: '', category: '' });
+      setNewLesson({ title: '', author: '', category: '', content: '' });
       setShowAddLesson(false);
     }
   };
@@ -94,9 +82,15 @@ export default function BeforeClassModule() {
     setCompletedTasks(new Set());
     // 自动生成生字词和知识点
     generateStudyContent(lesson);
-    // 清空朗读内容
+    // 自动填充课文内容
+    setLessonContent(lesson.content || '');
+    // 清空之前的音频
     setAudioUri('');
     setIsPlaying(false);
+    // 自动生成朗读音频
+    if (lesson.content && lesson.content.trim()) {
+      generateAudio(lesson.content);
+    }
   };
 
   // 生成生字词和知识点（流式输出）
@@ -161,9 +155,10 @@ export default function BeforeClassModule() {
   };
 
   // 生成朗读音频
-  const generateAudio = async () => {
-    if (!lessonContent.trim()) {
-      alert('请先输入课文内容');
+  const generateAudio = async (content?: string) => {
+    const textToRead = content || lessonContent;
+
+    if (!textToRead || !textToRead.trim()) {
       return;
     }
 
@@ -178,8 +173,8 @@ export default function BeforeClassModule() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          text: lessonContent,
-          speaker: selectedVoice,
+          text: textToRead,
+          speaker: 'zh_female_xueayi_saturn_bigtts', // 默认使用儿童有声书音色
           speechRate,
           loudnessRate,
         }),
@@ -189,12 +184,9 @@ export default function BeforeClassModule() {
 
       if (result.success) {
         setAudioUri(result.audioUri);
-      } else {
-        alert(result.error || '生成失败，请稍后重试');
       }
     } catch (error) {
       console.error('生成音频失败:', error);
-      alert('生成音频失败，请稍后重试');
     } finally {
       setIsGeneratingAudio(false);
     }
@@ -274,6 +266,13 @@ export default function BeforeClassModule() {
                   value={newLesson.author}
                   onChange={(e) => setNewLesson({ ...newLesson, author: e.target.value })}
                 />
+                <Textarea
+                  placeholder="请输入课文内容..."
+                  value={newLesson.content}
+                  onChange={(e) => setNewLesson({ ...newLesson, content: e.target.value })}
+                  rows={6}
+                  className="resize-none"
+                />
                 <Select
                   value={newLesson.category}
                   onValueChange={(value) => setNewLesson({ ...newLesson, category: value })}
@@ -298,7 +297,7 @@ export default function BeforeClassModule() {
                     variant="outline"
                     onClick={() => {
                       setShowAddLesson(false);
-                      setNewLesson({ title: '', author: '', category: '' });
+                      setNewLesson({ title: '', author: '', category: '', content: '' });
                     }}
                   >
                     取消
@@ -385,102 +384,99 @@ export default function BeforeClassModule() {
               <Mic className="h-5 w-5" />
               课文朗读
             </CardTitle>
-            <CardDescription>输入课文内容，生成情感朗读</CardDescription>
+            <CardDescription>根据选择的课文自动生成情感朗读</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Textarea
-              placeholder="请输入或粘贴课文内容..."
-              value={lessonContent}
-              onChange={(e) => setLessonContent(e.target.value)}
-              rows={8}
-              className="resize-none"
-            />
+            {/* 当前课文信息 */}
+            {selectedLesson && (
+              <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900">
+                <div className="flex items-center gap-2 mb-2">
+                  <FileIcon className="h-4 w-4 text-blue-600" />
+                  <span className="text-sm font-medium text-blue-700 dark:text-blue-300">当前课文</span>
+                </div>
+                <p className="text-sm font-semibold">{selectedLesson.title}</p>
+                <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                  作者：{selectedLesson.author} | {selectedLesson.category}
+                </p>
+              </div>
+            )}
+
+            {!selectedLesson && (
+              <div className="text-center py-8 text-gray-400">
+                <Mic className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                <p>请先选择课文</p>
+              </div>
+            )}
 
             {/* 情感参数设置 */}
-            <div className="p-4 rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/30 dark:to-pink-950/30 border border-purple-200 dark:border-purple-900 space-y-4">
-              <div className="flex items-center gap-2 text-sm font-medium text-purple-700 dark:text-purple-300">
-                <Settings2 className="h-4 w-4" />
-                情感参数设置
-              </div>
-
-              {/* 音色选择 */}
-              <div className="space-y-2">
-                <Label className="text-sm">选择音色</Label>
-                <Select value={selectedVoice} onValueChange={setSelectedVoice}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {VOICES.map((voice) => (
-                      <SelectItem key={voice.id} value={voice.id}>
-                        <div className="flex flex-col">
-                          <span className="font-medium">{voice.name}</span>
-                          <span className="text-xs text-gray-500">{voice.desc}</span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* 语速调整 */}
-              <div className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <Label className="text-sm">语速</Label>
-                  <span className="text-xs text-gray-500">
-                    {speechRate < 0 ? '慢速' : speechRate > 0 ? '快速' : '正常'}
-                  </span>
+            {selectedLesson && (
+              <div className="p-4 rounded-lg bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/30 dark:to-pink-950/30 border border-purple-200 dark:border-purple-900 space-y-4">
+                <div className="flex items-center gap-2 text-sm font-medium text-purple-700 dark:text-purple-300">
+                  <Settings2 className="h-4 w-4" />
+                  情感参数设置
                 </div>
-                <input
-                  type="range"
-                  min="-50"
-                  max="50"
-                  step="10"
-                  value={speechRate}
-                  onChange={(e) => setSpeechRate(Number(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
-                />
-              </div>
 
-              {/* 音量调整 */}
-              <div className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <Label className="text-sm">音量</Label>
-                  <span className="text-xs text-gray-500">
-                    {loudnessRate < 0 ? '小声' : loudnessRate > 0 ? '大声' : '正常'}
-                  </span>
+                {/* 语速调整 */}
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center">
+                    <Label className="text-sm">语速</Label>
+                    <span className="text-xs text-gray-500">
+                      {speechRate < 0 ? '慢速' : speechRate > 0 ? '快速' : '正常'}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="-50"
+                    max="50"
+                    step="10"
+                    value={speechRate}
+                    onChange={(e) => setSpeechRate(Number(e.target.value))}
+                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
+                  />
                 </div>
-                <input
-                  type="range"
-                  min="-50"
-                  max="50"
-                  step="10"
-                  value={loudnessRate}
-                  onChange={(e) => setLoudnessRate(Number(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
-                />
+
+                {/* 音量调整 */}
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center">
+                    <Label className="text-sm">音量</Label>
+                    <span className="text-xs text-gray-500">
+                      {loudnessRate < 0 ? '小声' : loudnessRate > 0 ? '大声' : '正常'}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="-50"
+                    max="50"
+                    step="10"
+                    value={loudnessRate}
+                    onChange={(e) => setLoudnessRate(Number(e.target.value))}
+                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             {/* 生成按钮 */}
-            <Button
-              onClick={generateAudio}
-              disabled={!lessonContent.trim() || isGeneratingAudio}
-              className="w-full"
-              size="lg"
-            >
-              {isGeneratingAudio ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  正在生成音频...
-                </>
-              ) : (
-                <>
-                  <Mic className="h-4 w-4 mr-2" />
-                  生成朗读音频
-                </>
-              )}
-            </Button>
+            {selectedLesson && (
+              <Button
+                onClick={() => generateAudio()}
+                disabled={isGeneratingAudio}
+                className="w-full"
+                size="lg"
+              >
+                {isGeneratingAudio ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    正在生成音频...
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-4 w-4 mr-2" />
+                    生成朗读音频
+                  </>
+                )}
+              </Button>
+            )}
 
             {/* 播放控制 */}
             {audioUri && (

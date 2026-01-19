@@ -36,6 +36,7 @@ import {
   Eye,
   EyeOff,
   Calendar,
+  Download,
 } from 'lucide-react';
 
 // 复习任务
@@ -230,6 +231,69 @@ export default function AfterClassModule() {
   // 显示所有答案
   const toggleShowAllAnswers = () => {
     setShowAllAnswers(!showAllAnswers);
+  };
+
+  // 下载阅读理解题
+  const downloadQuestions = () => {
+    if (!comprehensionQuestions || !selectedLesson) return;
+
+    // 解析题目
+    const questions = parseQuestions(comprehensionQuestions);
+
+    // 生成 Markdown 内容
+    let markdownContent = `# ${selectedLesson.title} - 阅读理解题\n\n`;
+    markdownContent += `**作者**：${selectedLesson.author}  \n`;
+    markdownContent += `**分类**：${selectedLesson.category}  \n`;
+    markdownContent += `**生成时间**：${new Date().toLocaleString()}\n\n`;
+    markdownContent += `---\n\n`;
+
+    questions.forEach((q, index) => {
+      markdownContent += `## 第 ${q.id} 题\n\n`;
+      markdownContent += `**题型**：${q.type}  \n`;
+      markdownContent += `**能力层级**：${q.abilityLevel}  \n`;
+      markdownContent += `**分值**：${q.points}分\n\n`;
+      markdownContent += `**题干**：\n\n${q.stem}\n\n`;
+
+      // 添加选择题选项
+      if (q.type === '选择题' && q.options.length > 0) {
+        markdownContent += `**选项**：\n\n`;
+        q.options.forEach((opt: any) => {
+          markdownContent += `${opt.letter}. ${opt.content}\n`;
+        });
+        markdownContent += `\n`;
+      }
+
+      // 添加答案
+      if (q.type === '选择题' && q.answer) {
+        markdownContent += `**答案**：${q.answer}\n\n`;
+      } else if (q.type === '简答题' && q.referenceAnswer) {
+        markdownContent += `**参考答案**：\n\n${q.referenceAnswer}\n\n`;
+      }
+
+      // 添加解析
+      if (q.explanation) {
+        markdownContent += `**解析**：\n\n${q.explanation}\n\n`;
+      }
+
+      markdownContent += `---\n\n`;
+    });
+
+    // 创建 Blob 对象
+    const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8' });
+
+    // 创建下载链接
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${selectedLesson.title}_阅读理解题.md`;
+
+    // 触发下载
+    document.body.appendChild(link);
+    link.click();
+
+    // 清理
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   // 解析题目内容
@@ -548,22 +612,31 @@ export default function AfterClassModule() {
                 )}
               </Button>
               {comprehensionQuestions && (
-                <Button
-                  variant="outline"
-                  onClick={toggleShowAllAnswers}
-                >
-                  {showAllAnswers ? (
-                    <>
-                      <EyeOff className="mr-2 h-4 w-4" />
-                      隐藏答案
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="mr-2 h-4 w-4" />
-                      显示答案
-                    </>
-                  )}
-                </Button>
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={toggleShowAllAnswers}
+                  >
+                    {showAllAnswers ? (
+                      <>
+                        <EyeOff className="mr-2 h-4 w-4" />
+                        隐藏答案
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="mr-2 h-4 w-4" />
+                        显示答案
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={downloadQuestions}
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    下载
+                  </Button>
+                </>
               )}
             </div>
           )}

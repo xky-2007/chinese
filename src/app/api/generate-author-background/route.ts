@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { LLMClient, Config, APIError } from 'coze-coding-dev-sdk';
-import { getApiKey, getConfigBaseUrl } from '@/lib/config-store';
+import { LLMClient, APIError } from 'coze-coding-dev-sdk';
+import { createConfig, getApiKey } from '@/lib/config-store';
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,19 +15,9 @@ export async function POST(request: NextRequest) {
 
     // 初始化配置和客户端
     console.log('[AI API] 初始化 LLM 客户端...');
-    const apiKey = getApiKey();
-    const baseUrl = getConfigBaseUrl();
-
-    console.log('[AI API] 配置信息:');
-    console.log('  - API Key 来源:', apiKey.source);
-    console.log('  - API Key 是否存在:', !!apiKey.value);
-    console.log('  - API Base URL:', baseUrl || '使用 SDK 默认值');
-
-    const config = new Config({
-      apiKey: apiKey.value || undefined,
-      baseUrl,
-    });
+    const config = createConfig();
     const client = new LLMClient(config);
+
     console.log('[AI API] LLM 客户端初始化成功');
 
     const systemPrompt = `你是一位高中语文教育专家，擅长分析和讲解文学作品的创作背景。你的任务是详细阐述作者创作某篇课文的背景信息，帮助学生更好地理解作品的内涵。

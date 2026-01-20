@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
-import { SearchClient, Config } from 'coze-coding-dev-sdk';
+import { SearchClient } from 'coze-coding-dev-sdk';
+import { createConfig } from '@/lib/config-store';
 
 export const runtime = 'nodejs';
 
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 创建搜索客户端
-    const config = new Config();
+    const config = createConfig();
     const client = new SearchClient(config);
 
     // 构建搜索查询词

@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
-import { TTSClient, Config } from 'coze-coding-dev-sdk';
+import { TTSClient } from 'coze-coding-dev-sdk';
 import axios from 'axios';
+import { createConfig } from '@/lib/config-store';
 
 export const runtime = 'nodejs';
 
@@ -17,14 +18,17 @@ export async function POST(req: NextRequest) {
 
     // 验证输入
     if (!text) {
-      return new Response(JSON.stringify({ error: '课文内容不能为空' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return new Response(
+        JSON.stringify({ error: '课文内容不能为空' }),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
     }
 
     // 创建 TTS 客户端
-    const config = new Config();
+    const config = createConfig();
     const client = new TTSClient(config);
 
     // 合成语音

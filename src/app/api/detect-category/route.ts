@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { LLMClient, Config } from 'coze-coding-dev-sdk';
+import { LLMClient } from 'coze-coding-dev-sdk';
+import { createConfig } from '@/lib/config-store';
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,7 +13,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const config = new Config();
+    const config = createConfig();
     const client = new LLMClient(config);
 
     const systemPrompt = `你是一位高中语文教育专家，擅长分析文学作品的体裁和类别。你的任务是根据课文的标题和作者，准确判断课文的类别。

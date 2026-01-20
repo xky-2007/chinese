@@ -7,6 +7,8 @@
  * 3. 默认配置（SDK 内置）
  */
 
+import { Config } from 'coze-coding-dev-sdk';
+
 type ConfigSource = 'env' | 'memory' | 'default';
 
 interface ConfigValue {
@@ -73,6 +75,28 @@ export function getApiBaseUrl(): ConfigValue {
     value: 'https://api.coze.com',
     source: 'default',
   };
+}
+
+/**
+ * 创建 SDK Config 对象
+ *
+ * 注意：只在 API Key 存在时才传递 apiKey 参数，
+ * 避免传递空字符串或 undefined 导致 SDK 使用无效的默认 token
+ */
+export function createConfig(): Config {
+  const apiKey = getApiKey();
+  const baseUrl = getConfigBaseUrl();
+
+  // 只在 API Key 存在时才传递 apiKey 参数
+  const configOptions: any = {};
+  if (apiKey.value) {
+    configOptions.apiKey = apiKey.value;
+  }
+  if (baseUrl) {
+    configOptions.baseUrl = baseUrl;
+  }
+
+  return new Config(configOptions);
 }
 
 /**

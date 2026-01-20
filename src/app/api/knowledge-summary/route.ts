@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { LLMClient, Config } from 'coze-coding-dev-sdk';
+import { LLMClient } from 'coze-coding-dev-sdk';
+import { createConfig } from '@/lib/config-store';
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,7 +13,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const config = new Config();
+    const config = createConfig();
     const client = new LLMClient(config);
 
     // 根据标记内容生成提示词

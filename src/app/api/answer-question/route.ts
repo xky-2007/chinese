@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
-import { LLMClient, Config } from 'coze-coding-dev-sdk';
+import { LLMClient } from 'coze-coding-dev-sdk';
+import { createConfig } from '@/lib/config-store';
 
 // 解答预习疑问
 export async function POST(req: NextRequest) {
@@ -12,7 +13,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 创建 LLM 客户端
-    const config = new Config();
+    const config = createConfig();
     const client = new LLMClient(config);
 
     // 构建系统提示词

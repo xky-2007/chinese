@@ -264,7 +264,7 @@ export default function AfterClassModule() {
       console.log(`\n--- 解析第 ${index + 1} 道题 ---`);
       console.log('题目内容预览:', q.substring(0, 300));
       console.log('有效行数:', lines.length);
-      console.log('前5行内容:', lines.slice(0, 5));
+      console.log('前10行内容:', lines.slice(0, 10));
 
       let question: any = {
         id: index + 1,
@@ -284,7 +284,8 @@ export default function AfterClassModule() {
       let explanationLines: string[] = [];
       let refAnswerLines: string[] = [];
 
-      lines.forEach((line) => {
+      lines.forEach((line, lineIndex) => {
+        console.log(`  [行${lineIndex}] ${line.substring(0, 100)}`);
         // 解析题型
         const typeMatch = line.match(/【题型】(.+?)（(\d+)分）/);
         if (typeMatch) {
@@ -350,16 +351,20 @@ export default function AfterClassModule() {
 
         // 解析选项（在题干之后，答案之前）
         if (question.stem && !isInExplanation && !isInReferenceAnswer && !question.answer) {
-          // 清理Markdown格式
+          // 清理Markdown格式（加粗标记）
           let cleanedLine = line.replace(/\*\*/g, '').trim();
+
+          console.log(`    [选项区域检查] cleanedLine="${cleanedLine.substring(0, 50)}..." isInOptions=${isInOptions}`);
 
           // 如果这行包含答案标记，不应该作为选项或续行
           if (cleanedLine.includes('【答案】') || cleanedLine.includes('【参考答案】') || cleanedLine.includes('【解析】')) {
+            console.log(`    [选项区域检查] 跳过，包含特殊标记`);
             return;
           }
 
-          // 检查是否是选项行（以 A-D 开头，后跟点或顿号）
-          const optionMatch = cleanedLine.match(/^([A-D])[.、]\s*(.+)$/);
+          // 检查是否是选项行（以 A-D 开头，后跟点、顿号或括号）
+          // 支持格式：A. xxx, B、 xxx, C) xxx
+          const optionMatch = cleanedLine.match(/^([A-D])[.、）\)]\s*(.+)$/);
           if (optionMatch) {
             isInOptions = true;
             const optionLetter = optionMatch[1].trim();
@@ -368,26 +373,30 @@ export default function AfterClassModule() {
               letter: optionLetter,
               content: optionContent
             });
-            console.log(`  → 识别到选项: ${optionLetter}. ${optionContent.substring(0, 20)}...`);
+            console.log(`  → ✓ 识别到选项: ${optionLetter}. ${optionContent.substring(0, 30)}...`);
             return;
+          } else if (cleanedLine.match(/^[A-D]/)) {
+            console.log(`    [选项区域检查] 以A-D开头但不匹配正则: "${cleanedLine}"`);
           }
 
           // 如果已经在选项区域，检查是否继续选项的多行内容
           if (isInOptions) {
-            console.log(`  → 选项续行: ${cleanedLine.substring(0, 20)}...`);
+            console.log(`    [选项区域检查] 选项续行检查: "${cleanedLine.substring(0, 30)}..."`);
             // 只有当这行不以特殊标记开头时，才作为续行
-            if (!cleanedLine.match(/^([A-D])[.、]/) &&
+            if (!cleanedLine.match(/^([A-D])[.、）\)]/) &&
                 !cleanedLine.startsWith('【答案】') &&
                 !cleanedLine.startsWith('【参考答案】') &&
                 !cleanedLine.startsWith('【解析】')) {
               const lastOption = question.options[question.options.length - 1];
               if (lastOption) {
                 lastOption.content += ' ' + cleanedLine;
+                console.log(`    [选项区域检查] 添加到上一选项，新长度: ${lastOption.content.length}`);
                 return;
               }
             } else {
               // 遇到新的选项或其他标记，结束续行
               isInOptions = false;
+              console.log(`    [选项区域检查] 结束选项区域`);
             }
           }
         }
@@ -627,7 +636,7 @@ export default function AfterClassModule() {
                         </div>
 
                         {/* 选择题选项 */}
-                        {q.type === '选择题' && q.options.length > 0 && (
+                        {q.type.includes('选择') && q.options.length > 0 && (
                           <div className="ml-6 space-y-2 mb-3">
                             {q.options.map((opt: any) => (
                               <div
@@ -644,10 +653,17 @@ export default function AfterClassModule() {
                           </div>
                         )}
 
+                        {/* 调试信息：选项数量为0时显示 */}
+                        {q.type.includes('选择') && q.options.length === 0 && (
+                          <div className="ml-6 p-2 bg-yellow-50 dark:bg-yellow-950/30 border border-yellow-200 dark:border-yellow-900 rounded text-xs text-yellow-700 dark:text-yellow-400">
+                            ⚠️ 未识别到选项（{q.type}，选项数：0）
+                          </div>
+                        )}
+
                         {/* 答案区域 */}
                         <div className="mt-3 space-y-2">
                           {/* 选择题答案 */}
-                          {q.type === '选择题' && q.answer && (
+                          {q.type.includes('选择') && q.answer && (
                             <div className={`p-3 rounded-lg border ${
                               isHidden
                                 ? 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'
@@ -673,7 +689,7 @@ export default function AfterClassModule() {
                           )}
 
                           {/* 简答题参考答案 */}
-                          {q.type === '简答题' && q.referenceAnswer && (
+                          {q.type.includes('简答') && q.referenceAnswer && (
                             <div className={`p-3 rounded-lg border ${
                               isHidden
                                 ? 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700'

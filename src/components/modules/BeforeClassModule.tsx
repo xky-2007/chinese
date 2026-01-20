@@ -26,6 +26,8 @@ export default function BeforeClassModule() {
   const [readingLinks, setReadingLinks] = useState<any[]>([]);
   const [isSearchingReading, setIsSearchingReading] = useState(false);
   const [readingLinksSummary, setReadingLinksSummary] = useState('');
+  const [showAddAudioLink, setShowAddAudioLink] = useState(false);
+  const [newAudioLink, setNewAudioLink] = useState({ title: '', url: '', siteName: '' });
 
   // 添加自定义课文表单状态
   const [showAddLesson, setShowAddLesson] = useState(false);
@@ -190,6 +192,27 @@ export default function BeforeClassModule() {
     } finally {
       setIsSearchingReading(false);
     }
+  };
+
+  // 添加自定义音频链接
+  const addCustomAudioLink = () => {
+    if (newAudioLink.title && newAudioLink.url) {
+      const customLink = {
+        title: newAudioLink.title,
+        url: newAudioLink.url,
+        siteName: newAudioLink.siteName || '自定义',
+        snippet: '用户自定义添加的音频资源',
+        isCustom: true,
+      };
+      setReadingLinks(prev => [customLink, ...prev]);
+      setNewAudioLink({ title: '', url: '', siteName: '' });
+      setShowAddAudioLink(false);
+    }
+  };
+
+  // 删除自定义音频链接
+  const removeCustomAudioLink = (index: number) => {
+    setReadingLinks(prev => prev.filter((_, i) => i !== index));
   };
 
   const toggleTask = (taskId: string) => {
@@ -389,21 +412,84 @@ export default function BeforeClassModule() {
             )}
 
             {/* 朗读链接列表 */}
-            {selectedLesson && !isSearchingReading && readingLinks.length > 0 && (
+            {selectedLesson && !isSearchingReading && readingLinks.length >= 0 && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    找到 {readingLinks.length} 个朗读资源
+                    {readingLinks.length > 0 ? `找到 ${readingLinks.length} 个朗读资源` : '朗读资源'}
                   </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => searchReadingLinks(selectedLesson)}
-                  >
-                    <Search className="h-3 w-3 mr-1" />
-                    重新搜索
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setShowAddAudioLink(!showAddAudioLink)}
+                    >
+                      <Plus className="h-3 w-3 mr-1" />
+                      添加音频链接
+                    </Button>
+                    {readingLinks.length > 0 && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => searchReadingLinks(selectedLesson)}
+                      >
+                        <Search className="h-3 w-3 mr-1" />
+                        重新搜索
+                      </Button>
+                    )}
+                  </div>
                 </div>
+
+                {/* 添加音频链接表单 */}
+                {showAddAudioLink && (
+                  <div className="p-4 bg-gray-50 dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 space-y-3">
+                    <div>
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">
+                        音频标题 *
+                      </label>
+                      <input
+                        type="text"
+                        value={newAudioLink.title}
+                        onChange={(e) => setNewAudioLink({ ...newAudioLink, title: e.target.value })}
+                        placeholder="例如：荷塘月色 朗读音频"
+                        className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">
+                        音频链接 * (MP3/WAV等音频文件URL)
+                      </label>
+                      <input
+                        type="text"
+                        value={newAudioLink.url}
+                        onChange={(e) => setNewAudioLink({ ...newAudioLink, url: e.target.value })}
+                        placeholder="https://example.com/audio.mp3"
+                        className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">
+                        来源网站（可选）
+                      </label>
+                      <input
+                        type="text"
+                        value={newAudioLink.siteName}
+                        onChange={(e) => setNewAudioLink({ ...newAudioLink, siteName: e.target.value })}
+                        placeholder="例如：喜马拉雅"
+                        className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                    </div>
+                    <div className="flex gap-2 pt-2">
+                      <Button size="sm" onClick={addCustomAudioLink}>
+                        确认添加
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setShowAddAudioLink(false)}>
+                        取消
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
                 {readingLinksSummary && (
                   <div className="text-sm text-gray-600 dark:text-gray-400 bg-blue-50 dark:bg-blue-950 p-3 rounded-lg border border-blue-100 dark:border-blue-900">
                     {readingLinksSummary}
@@ -418,9 +504,21 @@ export default function BeforeClassModule() {
                       <h4 className="text-sm font-medium flex-1 line-clamp-2">
                         {link.title}
                       </h4>
-                      <Badge variant="outline" className="text-xs flex-shrink-0">
-                        {link.siteName || '来源'}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-xs flex-shrink-0">
+                          {link.siteName || '来源'}
+                        </Badge>
+                        {link.isCustom && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 w-6 p-0 text-red-500 hover:text-red-700"
+                            onClick={() => removeCustomAudioLink(index)}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        )}
+                      </div>
                     </div>
                     <p className="text-xs text-gray-500 dark:text-gray-400 mb-3 line-clamp-2">
                       {link.snippet}

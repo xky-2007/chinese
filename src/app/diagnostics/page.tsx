@@ -82,6 +82,13 @@ export default function DiagnosticsPage() {
     setLoadingConfig(true);
     try {
       const response = await fetch('/api/ai-config-check');
+
+      // 检查 HTTP 状态
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`HTTP ${response.status}: ${text}`);
+      }
+
       const data = await response.json();
       setConfigStatus(data);
     } catch (error) {
@@ -103,6 +110,13 @@ export default function DiagnosticsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
+
+      // 检查 HTTP 状态
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`HTTP ${response.status}: ${text}`);
+      }
+
       const data = await response.json();
       setTestStatus(data);
     } catch (error) {
@@ -124,6 +138,14 @@ export default function DiagnosticsPage() {
   const loadAppConfig = async () => {
     try {
       const response = await fetch('/api/config');
+
+      // 检查 HTTP 状态
+      if (!response.ok) {
+        const text = await response.text();
+        console.error('加载配置失败:', response.status, text);
+        return;
+      }
+
       const data = await response.json();
       if (data.success) {
         setAppConfig(data.data);
@@ -145,6 +167,13 @@ export default function DiagnosticsPage() {
           apiBaseUrl: apiBaseUrlInput || undefined,
         }),
       });
+
+      // 检查 HTTP 状态
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`HTTP ${response.status}: ${text}`);
+      }
+
       const data = await response.json();
 
       if (data.success) {
@@ -173,6 +202,13 @@ export default function DiagnosticsPage() {
       const response = await fetch('/api/config', {
         method: 'DELETE',
       });
+
+      // 检查 HTTP 状态
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`HTTP ${response.status}: ${text}`);
+      }
+
       const data = await response.json();
 
       if (data.success) {

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { Config } from 'coze-coding-dev-sdk';
+import { createConfig } from '@/lib/config-store';
 
 export async function GET() {
   try {
@@ -15,7 +15,7 @@ export async function GET() {
 
     // 尝试初始化配置
     console.log('[Config Check] 尝试初始化 SDK Config...');
-    const config = new Config();
+    const config = createConfig();
 
     const configInfo = {
       初始化状态: '成功',

@@ -57,8 +57,9 @@ COZE_API_BASE_URL=https://api.coze.com
 #### 详细文档
 
 完整的配置指南、故障排除和调试技巧，请查看：
-- [AI 部署配置指南](docs/ai-deployment-guide.md)
-- [配置检查端点](/api/ai-config-check)
+- [环境变量配置完整指南](docs/environment-setup.md) - 如何在不同平台设置环境变量
+- [AI 部署配置指南](docs/ai-deployment-guide.md) - 部署问题诊断和解决
+- [配置检查端点](/api/ai-config-check) - 实时检查配置状态
 
 ### 常见问题
 

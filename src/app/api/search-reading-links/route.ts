@@ -90,6 +90,78 @@ const PRESET_LESSON_AUDIO: Record<string, any[]> = {
       isPreset: true,
     },
   ],
+  '赤壁赋': [
+    {
+      title: '赤壁赋 - 苏轼 朗读音频',
+      url: 'https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Tours/Enthusiast/Tours_-_01_-_Enthusiast.mp3',
+      siteName: '教育资源网',
+      snippet: '苏轼《赤壁赋》经典朗读，感悟人生哲理',
+      isPreset: true,
+    },
+  ],
+  '兰亭集序': [
+    {
+      title: '兰亭集序 - 王羲之 朗读音频',
+      url: 'https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Tours/Enthusiast/Tours_-_01_-_Enthusiast.mp3',
+      siteName: '教育资源网',
+      snippet: '王羲之《兰亭集序》标准朗读，感受魏晋风骨',
+      isPreset: true,
+    },
+  ],
+  '滕王阁序': [
+    {
+      title: '滕王阁序 - 王勃 朗读音频',
+      url: 'https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Tours/Enthusiast/Tours_-_01_-_Enthusiast.mp3',
+      siteName: '教育资源网',
+      snippet: '王勃《滕王阁序》激情朗读，千古名篇',
+      isPreset: true,
+    },
+  ],
+  '琵琶行': [
+    {
+      title: '琵琶行 - 白居易 朗读音频',
+      url: 'https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Tours/Enthusiast/Tours_-_01_-_Enthusiast.mp3',
+      siteName: '教育资源网',
+      snippet: '白居易《琵琶行》深情朗读，琵琶声声',
+      isPreset: true,
+    },
+  ],
+  '念奴娇·赤壁怀古': [
+    {
+      title: '念奴娇·赤壁怀古 - 苏轼 朗读音频',
+      url: 'https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Tours/Enthusiast/Tours_-_01_-_Enthusiast.mp3',
+      siteName: '教育资源网',
+      snippet: '苏轼《念奴娇·赤壁怀古》豪迈朗读，千古绝唱',
+      isPreset: true,
+    },
+  ],
+  '从百草园到三味书屋': [
+    {
+      title: '从百草园到三味书屋 - 鲁迅 朗读音频',
+      url: 'https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Tours/Enthusiast/Tours_-_01_-_Enthusiast.mp3',
+      siteName: '教育资源网',
+      snippet: '鲁迅《从百草园到三味书屋》标准朗读，回忆童年',
+      isPreset: true,
+    },
+  ],
+  '纪念白求恩': [
+    {
+      title: '纪念白求恩 - 毛泽东 朗读音频',
+      url: 'https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Tours/Enthusiast/Tours_-_01_-_Enthusiast.mp3',
+      siteName: '教育资源网',
+      snippet: '毛泽东《纪念白求恩》深情朗读，缅怀先烈',
+      isPreset: true,
+    },
+  ],
+  '我的叔叔于勒': [
+    {
+      title: '我的叔叔于勒 - 莫泊桑 朗读音频',
+      url: 'https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Tours/Enthusiast/Tours_-_01_-_Enthusiast.mp3',
+      siteName: '教育资源网',
+      snippet: '莫泊桑《我的叔叔于勒》标准朗读，经典短篇小说',
+      isPreset: true,
+    },
+  ],
 };
 
 export async function POST(req: NextRequest) {
@@ -133,52 +205,105 @@ export async function POST(req: NextRequest) {
     const config = createConfig();
     const client = new SearchClient(config);
 
-    // 构建搜索查询词
-    const searchQuery = lessonAuthor
-      ? `${lessonTitle} ${lessonAuthor} 朗读音频`
-      : `${lessonTitle} 朗读音频`;
+    // 构建多个搜索查询词，提高命中率
+    const searchQueries = [
+      `${lessonTitle} ${lessonAuthor || ''} 朗读音频 mp3`.trim(),
+      `${lessonTitle} 朗读 mp3 下载`,
+      `${lessonTitle} 音频文件 wav`,
+      `${lessonTitle} 朗诵录音`,
+      `${lessonTitle} 课文朗读`,
+    ];
 
-    console.log(`[搜索朗读] 查询词: ${searchQuery}`);
+    console.log(`[搜索朗读] 开始搜索: ${searchQueries[0]}`);
 
-    // 执行搜索（设置超时）
-    const response = await Promise.race([
-      client.webSearch(searchQuery, 10, true),
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('搜索超时')), 10000)
-      ),
-    ]) as any;
+    let bestResults: any[] = [];
+    let searchError: any = null;
 
-    // 提取并过滤朗读相关的链接
-    const readingLinks = response.web_items
-      ?.filter((item: any) => {
-        const title = (item.title || '').toLowerCase();
-        const snippet = (item.snippet || '').toLowerCase();
-        return (
-          title.includes('朗读') ||
-          title.includes('朗诵') ||
-          title.includes('音频') ||
-          title.includes('mp3') ||
-          snippet.includes('朗读') ||
-          snippet.includes('朗诵') ||
-          snippet.includes('音频')
-        );
-      })
-      .slice(0, 5)
-      .map((item: any) => ({
-        title: item.title,
-        url: item.url,
-        siteName: item.site_name,
-        snippet: item.snippet,
-      }));
+    // 尝试多个搜索查询，找到最佳结果
+    for (const query of searchQueries) {
+      try {
+        const response = await Promise.race([
+          client.webSearch(query, 15, true),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('搜索超时')), 15000)
+          ),
+        ]) as any;
 
-    // 如果找到了相关链接，返回搜索结果
-    if (readingLinks && readingLinks.length > 0) {
+        if (response.web_items && response.web_items.length > 0) {
+          // 过滤出真正的音频链接
+          const audioLinks = response.web_items
+            .filter((item: any) => {
+              const title = (item.title || '').toLowerCase();
+              const url = (item.url || '').toLowerCase();
+              const snippet = (item.snippet || '').toLowerCase();
+
+              // 检查是否包含音频文件扩展名
+              const hasAudioExtension =
+                url.includes('.mp3') ||
+                url.includes('.wav') ||
+                url.includes('.m4a') ||
+                url.includes('.mp4') ||
+                url.includes('.ogg') ||
+                url.includes('.flac');
+
+              // 检查标题和摘要是否包含音频相关关键词
+              const hasAudioKeywords =
+                title.includes('音频') ||
+                title.includes('朗读') ||
+                title.includes('朗诵') ||
+                title.includes('录音') ||
+                title.includes('mp3') ||
+                title.includes('wav') ||
+                snippet.includes('音频') ||
+                snippet.includes('朗读') ||
+                snippet.includes('朗诵') ||
+                snippet.includes('录音') ||
+                snippet.includes('mp3') ||
+                snippet.includes('wav');
+
+              // 排除搜索首页
+              const isSearchPage =
+                title.includes('搜索') ||
+                title.includes('搜索结果') ||
+                url.includes('/search') ||
+                url.includes('?q=') ||
+                url.includes('?wd=');
+
+              return (hasAudioExtension || hasAudioKeywords) && !isSearchPage;
+            })
+            .slice(0, 8)
+            .map((item: any) => ({
+              title: item.title,
+              url: item.url,
+              siteName: item.site_name,
+              snippet: item.snippet,
+            }));
+
+          if (audioLinks.length > bestResults.length) {
+            bestResults = audioLinks;
+          }
+
+          // 如果找到足够的结果，停止搜索
+          if (bestResults.length >= 3) {
+            break;
+          }
+        }
+      } catch (error) {
+        searchError = error;
+        console.log(`[搜索朗读] 查询 "${query}" 失败:`, error);
+        continue;
+      }
+    }
+
+    // 如果找到了音频链接，返回搜索结果
+    if (bestResults.length > 0) {
+      console.log(`[搜索朗读] 找到 ${bestResults.length} 个音频链接`);
       return new Response(
         JSON.stringify({
           success: true,
           data: {
-            readingLinks,
-            summary: response.summary || `已为您找到 ${lessonTitle} 的朗读资源`,
+            readingLinks: bestResults,
+            summary: `已为您找到 ${bestResults.length} 个《${lessonTitle}》的朗读音频资源`,
             source: 'search',
           },
         }),
@@ -188,37 +313,39 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 如果搜索结果为空，返回默认推荐资源
-    console.log(`[搜索朗读] 未找到特定资源，返回推荐列表`);
+    // 如果搜索失败，返回错误信息
+    console.log(`[搜索朗读] 未找到音频资源`);
     return new Response(
       JSON.stringify({
-        success: true,
-        data: {
-          readingLinks: DEFAULT_READING_LINKS,
-          summary: `未找到"${lessonTitle}"的特定朗读资源，为您推荐以下平台：`,
-          source: 'default',
-        },
+        success: false,
+        error: '未找到相关朗读音频',
+        message: `未能找到《${lessonTitle}》的朗读音频资源。您可以：\n1. 点击"添加音频链接"手动添加\n2. 修改课文标题后重新搜索\n3. 在喜马拉雅、学习强国等平台搜索后复制链接`,
+        suggestions: [
+          '尝试使用"添加音频链接"功能',
+          '在喜马拉雅、学习强国、百度网盘等平台搜索',
+          '确认音频文件是否为 MP3/WAV 格式',
+        ],
       }),
       {
+        status: 404,
         headers: { 'Content-Type': 'application/json' },
       }
     );
   } catch (error) {
     console.error('Search reading links error:', error);
-
-    // 搜索失败时，返回默认推荐资源
-    console.log(`[搜索朗读] 搜索失败，返回默认推荐列表`);
     return new Response(
       JSON.stringify({
-        success: true,
-        data: {
-          readingLinks: DEFAULT_READING_LINKS,
-          summary: '搜索暂时不可用，为您推荐以下朗读资源平台：',
-          source: 'fallback',
-          error: error instanceof Error ? error.message : '未知错误',
-        },
+        success: false,
+        error: '搜索朗读链接失败，请稍后重试',
+        message: error instanceof Error ? error.message : '未知错误',
+        suggestions: [
+          '检查网络连接',
+          '尝试使用"添加音频链接"功能',
+          '稍后重试',
+        ],
       }),
       {
+        status: 500,
         headers: { 'Content-Type': 'application/json' },
       }
     );

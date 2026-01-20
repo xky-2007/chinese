@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
-import { Search, Plus, Book, FileText, HelpCircle, Check, Trash2, Save, Loader2, Sparkles, Mic, ExternalLink, FileText as FileIcon } from 'lucide-react';
+import { Search, Plus, Book, FileText, HelpCircle, Check, Trash2, Save, Loader2, Sparkles, Mic, ExternalLink, FileText as FileIcon, AlertCircle } from 'lucide-react';
 
 export default function BeforeClassModule() {
   const [customLessons, setCustomLessons] = useState<any[]>([]);
@@ -26,6 +26,7 @@ export default function BeforeClassModule() {
   const [readingLinks, setReadingLinks] = useState<any[]>([]);
   const [isSearchingReading, setIsSearchingReading] = useState(false);
   const [readingLinksSummary, setReadingLinksSummary] = useState('');
+  const [readingLinksError, setReadingLinksError] = useState('');
   const [showAddAudioLink, setShowAddAudioLink] = useState(false);
   const [newAudioLink, setNewAudioLink] = useState({ title: '', url: '', siteName: '' });
 
@@ -163,6 +164,7 @@ export default function BeforeClassModule() {
     setIsSearchingReading(true);
     setReadingLinks([]);
     setReadingLinksSummary('');
+    setReadingLinksError('');
 
     try {
       const response = await fetch('/api/search-reading-links', {
@@ -178,17 +180,20 @@ export default function BeforeClassModule() {
 
       const result = await response.json();
 
-      if (result.success && result.data.readingLinks.length > 0) {
+      if (result.success && result.data && result.data.readingLinks.length > 0) {
         setReadingLinks(result.data.readingLinks);
         setReadingLinksSummary(result.data.summary || '');
+        setReadingLinksError('');
       } else {
         setReadingLinks([]);
         setReadingLinksSummary('');
+        setReadingLinksError(result.error || result.message || '未找到相关朗读音频');
       }
     } catch (error) {
       console.error('搜索朗读链接失败:', error);
       setReadingLinks([]);
       setReadingLinksSummary('');
+      setReadingLinksError('搜索失败，请检查网络连接后重试');
     } finally {
       setIsSearchingReading(false);
     }
@@ -537,12 +542,36 @@ export default function BeforeClassModule() {
               </div>
             )}
 
-            {/* 无搜索结果 */}
+            {/* 无搜索结果或搜索失败 */}
             {selectedLesson && !isSearchingReading && readingLinks.length === 0 && (
-              <div className="text-center py-8 text-gray-400">
-                <Search className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p>未找到相关朗读资源</p>
-                <p className="text-xs mt-2">可以尝试修改课文标题后重新搜索</p>
+              <div className="text-center py-8">
+                {readingLinksError ? (
+                  <div className="space-y-3">
+                    <AlertCircle className="h-12 w-12 mx-auto mb-3 text-amber-500" />
+                    <p className="text-gray-700 dark:text-gray-300 font-medium">未找到朗读音频</p>
+                    <div className="text-sm text-gray-600 dark:text-gray-400 bg-amber-50 dark:bg-amber-950 p-4 rounded-lg border border-amber-200 dark:border-amber-800">
+                      {readingLinksError}
+                    </div>
+                    <div className="space-y-2">
+                      <p className="text-xs text-gray-500 dark:text-gray-400">您可以尝试：</p>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setShowAddAudioLink(true)}
+                        className="text-xs"
+                      >
+                        <Plus className="h-3 w-3 mr-1" />
+                        手动添加音频链接
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2 text-gray-400">
+                    <Search className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                    <p>暂无朗读资源</p>
+                    <p className="text-xs mt-2">点击"添加音频链接"或"重新搜索"获取资源</p>
+                  </div>
+                )}
               </div>
             )}
           </CardContent>

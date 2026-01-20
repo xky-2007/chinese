@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LLMClient, Config, APIError } from 'coze-coding-dev-sdk';
+import { getApiKey, getConfigBaseUrl } from '@/lib/config-store';
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,7 +15,18 @@ export async function POST(request: NextRequest) {
 
     // 初始化配置和客户端
     console.log('[AI API] 初始化 LLM 客户端...');
-    const config = new Config();
+    const apiKey = getApiKey();
+    const baseUrl = getConfigBaseUrl();
+
+    console.log('[AI API] 配置信息:');
+    console.log('  - API Key 来源:', apiKey.source);
+    console.log('  - API Key 是否存在:', !!apiKey.value);
+    console.log('  - API Base URL:', baseUrl || '使用 SDK 默认值');
+
+    const config = new Config({
+      apiKey: apiKey.value || undefined,
+      baseUrl,
+    });
     const client = new LLMClient(config);
     console.log('[AI API] LLM 客户端初始化成功');
 
@@ -108,7 +120,10 @@ export async function POST(request: NextRequest) {
       const status = error.statusCode || 500;
 
       if (status === 401) {
-        errorMessage = 'API 认证失败，请检查环境变量配置';
+        const apiKeyConfig = getApiKey();
+        errorMessage = apiKeyConfig.source === 'default'
+          ? 'API 认证失败，请在诊断页面配置 API Key'
+          : 'API 认证失败，请检查 API Key 是否正确';
       } else if (status === 403) {
         errorMessage = 'API 权限不足，请检查访问权限';
       } else if (status === 429) {

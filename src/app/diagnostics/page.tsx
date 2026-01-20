@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
@@ -18,6 +19,9 @@ import {
   ChevronRight,
   Copy,
   Check,
+  Key,
+  Save,
+  Trash2,
 } from 'lucide-react';
 
 type ConfigStatus = {
@@ -46,12 +50,32 @@ type TestStatus = {
   };
 };
 
+type AppConfig = {
+  apiKey: {
+    hasValue: boolean;
+    source: string;
+    maskedValue?: string;
+  };
+  apiBaseUrl: {
+    hasValue: boolean;
+    source: string;
+    value?: string;
+  };
+};
+
 export default function DiagnosticsPage() {
   const [configStatus, setConfigStatus] = useState<ConfigStatus | null>(null);
   const [testStatus, setTestStatus] = useState<TestStatus | null>(null);
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [loadingTest, setLoadingTest] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  // 配置管理状态
+  const [appConfig, setAppConfig] = useState<AppConfig | null>(null);
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [apiBaseUrlInput, setApiBaseUrlInput] = useState('');
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [clearingConfig, setClearingConfig] = useState(false);
 
   // 检查配置
   const checkConfig = async () => {
@@ -96,10 +120,79 @@ export default function DiagnosticsPage() {
     }
   };
 
+  // 加载应用配置
+  const loadAppConfig = async () => {
+    try {
+      const response = await fetch('/api/config');
+      const data = await response.json();
+      if (data.success) {
+        setAppConfig(data.data);
+      }
+    } catch (error) {
+      console.error('加载配置失败:', error);
+    }
+  };
+
+  // 保存配置
+  const saveConfig = async () => {
+    setSavingConfig(true);
+    try {
+      const response = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          apiKey: apiKeyInput,
+          apiBaseUrl: apiBaseUrlInput || undefined,
+        }),
+      });
+      const data = await response.json();
+
+      if (data.success) {
+        setAppConfig(data.data);
+        setApiKeyInput('');
+        setApiBaseUrlInput('');
+        alert('配置已保存！');
+        // 重新测试 API
+        await testAPI();
+      } else {
+        alert('保存失败: ' + data.error);
+      }
+    } catch (error) {
+      alert('保存配置失败: ' + (error instanceof Error ? error.message : '未知错误'));
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  // 清除配置
+  const clearConfig = async () => {
+    if (!confirm('确定要清除配置吗？这将删除网页界面设置的配置。')) return;
+
+    setClearingConfig(true);
+    try {
+      const response = await fetch('/api/config', {
+        method: 'DELETE',
+      });
+      const data = await response.json();
+
+      if (data.success) {
+        setAppConfig(data.data);
+        alert('配置已清除！');
+      } else {
+        alert('清除失败: ' + data.error);
+      }
+    } catch (error) {
+      alert('清除配置失败: ' + (error instanceof Error ? error.message : '未知错误'));
+    } finally {
+      setClearingConfig(false);
+    }
+  };
+
   // 页面加载时自动检查
   useEffect(() => {
     checkConfig();
     testAPI();
+    loadAppConfig();
   }, []);
 
   // 复制错误信息
@@ -177,6 +270,122 @@ ${JSON.stringify(testStatus, null, 2)}
           </Button>
         )}
       </div>
+
+      {/* 配置管理 */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Key className="h-5 w-5" />
+            配置管理
+          </CardTitle>
+          <CardDescription>
+            通过网页界面配置 API Key，无需手动设置环境变量
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* 当前配置状态 */}
+          {appConfig && (
+            <div className="space-y-3">
+              <h3 className="text-sm font-medium">当前配置</h3>
+              <div className="rounded-md border bg-muted/50 p-4 space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm text-muted-foreground">API Key</span>
+                  <div className="flex items-center gap-2">
+                    {appConfig.apiKey.hasValue ? (
+                      <>
+                        <span className="text-xs font-mono bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400 px-2 py-1 rounded">
+                          {appConfig.apiKey.source === 'env' ? '环境变量' : appConfig.apiKey.source === 'memory' ? '网页配置' : '默认配置'}
+                        </span>
+                        <span className="text-xs font-mono text-muted-foreground">
+                          {appConfig.apiKey.maskedValue}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-xs text-red-500">未配置</span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-sm text-muted-foreground">API Base URL</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-mono bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400 px-2 py-1 rounded">
+                      {appConfig.apiBaseUrl.source === 'env' ? '环境变量' : appConfig.apiBaseUrl.source === 'memory' ? '网页配置' : '默认配置'}
+                    </span>
+                    <span className="text-xs font-mono text-muted-foreground">
+                      {appConfig.apiBaseUrl.value}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {appConfig.apiKey.source === 'memory' && (
+                <Button
+                  onClick={clearConfig}
+                  disabled={clearingConfig}
+                  variant="destructive"
+                  size="sm"
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  {clearingConfig ? '清除中...' : '清除网页配置'}
+                </Button>
+              )}
+            </div>
+          )}
+
+          <Separator />
+
+          {/* 配置表单 */}
+          <div className="space-y-3">
+            <h3 className="text-sm font-medium">添加配置</h3>
+            <p className="text-xs text-muted-foreground">
+              如果环境变量未设置，可以通过此处添加配置。配置将保存在服务端内存中。
+            </p>
+
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">API Key</label>
+                <Input
+                  type="password"
+                  placeholder="请输入您的 API Key"
+                  value={apiKeyInput}
+                  onChange={(e) => setApiKeyInput(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">API Base URL（可选）</label>
+                <Input
+                  type="text"
+                  placeholder="https://api.coze.com"
+                  value={apiBaseUrlInput}
+                  onChange={(e) => setApiBaseUrlInput(e.target.value)}
+                />
+              </div>
+
+              <Button
+                onClick={saveConfig}
+                disabled={savingConfig || !apiKeyInput}
+                className="w-full"
+              >
+                <Save className="h-4 w-4 mr-2" />
+                {savingConfig ? '保存中...' : '保存配置'}
+              </Button>
+            </div>
+          </div>
+
+          <Alert>
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription className="text-xs space-y-1">
+              <div className="font-medium">提示</div>
+              <ul className="list-disc list-inside space-y-1">
+                <li>优先使用环境变量配置</li>
+                <li>网页配置保存在服务端内存中，重启服务后会丢失</li>
+                <li>生产环境建议使用环境变量配置</li>
+              </ul>
+            </AlertDescription>
+          </Alert>
+        </CardContent>
+      </Card>
 
       {/* 配置检查结果 */}
       <Card>

@@ -1,17 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { LLMClient, Config, APIError } from 'coze-coding-dev-sdk';
+import { getApiKey, getApiBaseUrl, getConfigBaseUrl } from '@/lib/config-store';
 
 export async function POST(request: NextRequest) {
   console.log('========== AI API 测试诊断 ==========');
-  console.log('1. 环境变量检查:');
-  console.log('   - COZE_API_KEY:', process.env.COZE_API_KEY ? '已设置(前5位):' + process.env.COZE_API_KEY.substring(0, 5) + '...' : '未设置');
-  console.log('   - COZE_API_BASE_URL:', process.env.COZE_API_BASE_URL || '未设置');
-  console.log('   - API_KEY:', process.env.API_KEY ? '已设置' : '未设置');
-  console.log('   - OPENAI_API_KEY:', process.env.OPENAI_API_KEY ? '已设置' : '未设置');
+  console.log('1. 配置检查:');
+  const apiKey = getApiKey();
+  const apiBaseUrl = getApiBaseUrl();
+  const baseUrl = getConfigBaseUrl();
+
+  console.log('   - API Key 来源:', apiKey.source);
+  console.log('   - API Key 是否存在:', !!apiKey.value);
+  if (apiKey.value) {
+    console.log('   - API Key (前5位):', apiKey.value.substring(0, 5) + '...');
+  }
+  console.log('   - API Base URL:', baseUrl || '使用 SDK 默认值');
 
   console.log('\n2. SDK 初始化测试:');
   try {
-    const config = new Config();
+    const config = new Config({
+      apiKey: apiKey.value || undefined,
+      baseUrl,
+    });
     console.log('   ✓ Config 初始化成功');
 
     // 尝试创建客户端

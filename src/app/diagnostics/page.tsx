@@ -214,7 +214,9 @@ ${JSON.stringify(testStatus, null, 2)}
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const overallStatus = configStatus?.success && testStatus?.success ? 'success' : 'error';
+  // 只有在两个检查都完成时才判断状态
+  const isDataLoaded = configStatus !== null && testStatus !== null;
+  const overallStatus = isDataLoaded && configStatus.success && testStatus.success ? 'success' : 'error';
 
   return (
     <div className="container mx-auto py-8 space-y-6 max-w-6xl">
@@ -229,25 +231,27 @@ ${JSON.stringify(testStatus, null, 2)}
         </p>
       </div>
 
-      {/* 整体状态 */}
-      <Alert className={overallStatus === 'success' ? 'border-green-500 bg-green-50 dark:bg-green-950' : 'border-red-500 bg-red-50 dark:bg-red-950'}>
-        {overallStatus === 'success' ? (
-          <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
-        ) : (
-          <XCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
-        )}
-        <AlertDescription>
+      {/* 整体状态 - 只有在数据加载完成后才显示 */}
+      {isDataLoaded && (
+        <Alert className={overallStatus === 'success' ? 'border-green-500 bg-green-50 dark:bg-green-950' : 'border-red-500 bg-red-50 dark:bg-red-950'}>
           {overallStatus === 'success' ? (
-            <span className="text-green-700 dark:text-green-300 font-medium">
-              AI 功能正常工作！您可以正常使用所有 AI 功能。
-            </span>
+            <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
           ) : (
-            <span className="text-red-700 dark:text-red-300 font-medium">
-              检测到问题！AI 功能可能无法正常使用。请查看下方详细信息。
-            </span>
+            <XCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
           )}
-        </AlertDescription>
-      </Alert>
+          <AlertDescription>
+            {overallStatus === 'success' ? (
+              <span className="text-green-700 dark:text-green-300 font-medium">
+                AI 功能正常工作！您可以正常使用所有 AI 功能。
+              </span>
+            ) : (
+              <span className="text-red-700 dark:text-red-300 font-medium">
+                检测到问题！AI 功能可能无法正常使用。请查看下方详细信息。
+              </span>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* 操作按钮 */}
       <div className="flex gap-4">
@@ -259,7 +263,7 @@ ${JSON.stringify(testStatus, null, 2)}
           <RefreshCw className={`h-4 w-4 mr-2 ${loadingTest ? 'animate-spin' : ''}`} />
           测试 API
         </Button>
-        {overallStatus === 'error' && (
+        {isDataLoaded && overallStatus === 'error' && (
           <Button onClick={copyErrorInfo} variant="outline">
             {copied ? (
               <Check className="h-4 w-4 mr-2" />

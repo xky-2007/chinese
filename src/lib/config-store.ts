@@ -80,21 +80,21 @@ export function getApiBaseUrl(): ConfigValue {
 /**
  * 创建 SDK Config 对象
  *
- * 注意：只在 API Key 存在时才传递 apiKey 参数，
- * 避免传递空字符串或 undefined 导致 SDK 使用无效的默认 token
+ * 策略：始终传递配置，让 SDK 自动从环境变量加载 API credentials
+ * 
+ * 注意：如果设置了 baseUrl，需要传递给 Config
  */
 export function createConfig(): Config {
-  const apiKey = getApiKey();
   const baseUrl = getConfigBaseUrl();
 
-  // 只在 API Key 存在时才传递 apiKey 参数
+  // 始终传递 baseUrl（如果设置了）
   const configOptions: any = {};
-  if (apiKey.value) {
-    configOptions.apiKey = apiKey.value;
-  }
   if (baseUrl) {
     configOptions.baseUrl = baseUrl;
   }
+
+  // 注意：不要手动传递 apiKey，让 SDK 自动从环境变量加载
+  // SDK 内部会正确处理 Coze API Key 格式（pat_xxxx）
 
   return new Config(configOptions);
 }

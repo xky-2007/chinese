@@ -3,24 +3,77 @@
  *
  * 用于统一管理 API 配置，支持多种配置来源：
  * 1. 环境变量（优先级最高）
- * 2. 内存配置（通过网页界面设置）
+ * 2. 文件配置（持久化存储，通过网页界面设置）
  * 3. 默认配置（SDK 内置）
  */
 
 import { Config } from 'coze-coding-dev-sdk';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from 'fs';
+import { join } from 'path';
 
-type ConfigSource = 'env' | 'memory' | 'default';
+type ConfigSource = 'env' | 'file' | 'default';
 
 interface ConfigValue {
   value: string;
   source: ConfigSource;
 }
 
+// 配置文件路径
+const CONFIG_DIR = '/tmp/ai-config';
+const CONFIG_FILE = join(CONFIG_DIR, 'config.json');
+
 // 内存配置存储（服务端）
 let memoryConfig: {
   apiKey?: string;
   apiBaseUrl?: string;
 } = {};
+
+/**
+ * 确保配置目录存在
+ */
+function ensureConfigDir(): void {
+  if (!existsSync(CONFIG_DIR)) {
+    mkdirSync(CONFIG_DIR, { recursive: true });
+  }
+}
+
+/**
+ * 从文件加载配置
+ */
+function loadConfigFromFile(): void {
+  try {
+    ensureConfigDir();
+
+    if (existsSync(CONFIG_FILE)) {
+      const data = readFileSync(CONFIG_FILE, 'utf-8');
+      const parsed = JSON.parse(data);
+      memoryConfig = {
+        apiKey: parsed.apiKey,
+        apiBaseUrl: parsed.apiBaseUrl,
+      };
+      console.log('[Config] 配置已从文件加载');
+    }
+  } catch (error) {
+    console.error('[Config] 加载文件配置失败:', error);
+    memoryConfig = {};
+  }
+}
+
+/**
+ * 保存配置到文件
+ */
+function saveConfigToFile(): void {
+  try {
+    ensureConfigDir();
+    writeFileSync(CONFIG_FILE, JSON.stringify(memoryConfig, null, 2), 'utf-8');
+    console.log('[Config] 配置已保存到文件');
+  } catch (error) {
+    console.error('[Config] 保存文件配置失败:', error);
+  }
+}
+
+// 初始化时加载配置
+loadConfigFromFile();
 
 /**
  * 获取 API Key
@@ -34,11 +87,11 @@ export function getApiKey(): ConfigValue {
     };
   }
 
-  // 优先级 2: 内存配置
+  // 优先级 2: 文件配置
   if (memoryConfig.apiKey) {
     return {
       value: memoryConfig.apiKey,
-      source: 'memory',
+      source: 'file',
     };
   }
 
@@ -62,11 +115,11 @@ export function getApiBaseUrl(): ConfigValue {
     };
   }
 
-  // 优先级 2: 内存配置
+  // 优先级 2: 文件配置
   if (memoryConfig.apiBaseUrl) {
     return {
       value: memoryConfig.apiBaseUrl,
-      source: 'memory',
+      source: 'file',
     };
   }
 
@@ -80,21 +133,30 @@ export function getApiBaseUrl(): ConfigValue {
 /**
  * 创建 SDK Config 对象
  *
- * 策略：始终传递配置，让 SDK 自动从环境变量加载 API credentials
- * 
- * 注意：如果设置了 baseUrl，需要传递给 Config
+ * 策略：
+ * 1. 如果有环境变量 API Key，SDK 会自动加载
+ * 2. 如果有文件配置的 API Key，需要手动传递
+ * 3. Base URL 如果有设置，需要传递
  */
 export function createConfig(): Config {
+  const apiKey = getApiKey();
   const baseUrl = getConfigBaseUrl();
 
-  // 始终传递 baseUrl（如果设置了）
+  // 构建配置选项
   const configOptions: any = {};
+
+  // 如果有文件配置的 API Key，需要传递给 SDK
+  if (apiKey.source === 'file' && apiKey.value) {
+    configOptions.apiKey = apiKey.value;
+    console.log('[Config] 使用文件配置的 API Key');
+  } else {
+    console.log('[Config] 使用环境变量或 SDK 默认配置');
+  }
+
+  // 如果设置了 baseUrl，需要传递
   if (baseUrl) {
     configOptions.baseUrl = baseUrl;
   }
-
-  // 注意：不要手动传递 apiKey，让 SDK 自动从环境变量加载
-  // SDK 内部会正确处理 Coze API Key 格式（pat_xxxx）
 
   return new Config(configOptions);
 }
@@ -108,7 +170,7 @@ export function getConfigBaseUrl(): string | undefined {
 }
 
 /**
- * 设置内存配置（通过网页界面）
+ * 设置配置（通过网页界面，持久化到文件）
  */
 export function setMemoryConfig(config: {
   apiKey?: string;
@@ -120,13 +182,26 @@ export function setMemoryConfig(config: {
   if (config.apiBaseUrl !== undefined) {
     memoryConfig.apiBaseUrl = config.apiBaseUrl;
   }
+
+  // 保存到文件
+  saveConfigToFile();
 }
 
 /**
- * 清除内存配置
+ * 清除配置（包括文件）
  */
 export function clearMemoryConfig(): void {
   memoryConfig = {};
+
+  // 删除配置文件
+  try {
+    if (existsSync(CONFIG_FILE)) {
+      unlinkSync(CONFIG_FILE);
+      console.log('[Config] 配置文件已删除');
+    }
+  } catch (error) {
+    console.error('[Config] 删除配置文件失败:', error);
+  }
 }
 
 /**

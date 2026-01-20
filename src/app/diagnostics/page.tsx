@@ -334,7 +334,7 @@ ${JSON.stringify(testStatus, null, 2)}
                     {appConfig.apiKey.hasValue ? (
                       <>
                         <span className="text-xs font-mono bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400 px-2 py-1 rounded">
-                          {appConfig.apiKey.source === 'env' ? '环境变量' : appConfig.apiKey.source === 'memory' ? '网页配置' : '默认配置'}
+                          {appConfig.apiKey.source === 'env' ? '环境变量' : appConfig.apiKey.source === 'file' ? '网页配置' : '默认配置'}
                         </span>
                         <span className="text-xs font-mono text-muted-foreground">
                           {appConfig.apiKey.maskedValue}
@@ -358,7 +358,7 @@ ${JSON.stringify(testStatus, null, 2)}
                 </div>
               </div>
 
-              {appConfig.apiKey.source === 'memory' && (
+              {appConfig.apiKey.source === 'file' && (
                 <Button
                   onClick={clearConfig}
                   disabled={clearingConfig}
@@ -378,7 +378,7 @@ ${JSON.stringify(testStatus, null, 2)}
           <div className="space-y-3">
             <h3 className="text-sm font-medium">添加配置</h3>
             <p className="text-xs text-muted-foreground">
-              如果环境变量未设置，可以通过此处添加配置。配置将保存在服务端内存中。
+              如果环境变量未设置，可以通过此处添加配置。配置将持久化保存到服务端文件系统。
             </p>
 
             <div className="space-y-3">
@@ -419,7 +419,7 @@ ${JSON.stringify(testStatus, null, 2)}
               <div className="font-medium">提示</div>
               <ul className="list-disc list-inside space-y-1">
                 <li>优先使用环境变量配置</li>
-                <li>网页配置保存在服务端内存中，重启服务后会丢失</li>
+                <li>网页配置持久化保存到文件系统，服务重启后仍然有效</li>
                 <li>生产环境建议使用环境变量配置</li>
               </ul>
             </AlertDescription>

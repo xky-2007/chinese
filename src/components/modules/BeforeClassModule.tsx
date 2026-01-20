@@ -25,6 +25,7 @@ export default function BeforeClassModule() {
   // 朗读功能状态
   const [readingLinks, setReadingLinks] = useState<any[]>([]);
   const [isSearchingReading, setIsSearchingReading] = useState(false);
+  const [readingLinksSummary, setReadingLinksSummary] = useState('');
 
   // 添加自定义课文表单状态
   const [showAddLesson, setShowAddLesson] = useState(false);
@@ -159,6 +160,7 @@ export default function BeforeClassModule() {
   const searchReadingLinks = async (lesson: any) => {
     setIsSearchingReading(true);
     setReadingLinks([]);
+    setReadingLinksSummary('');
 
     try {
       const response = await fetch('/api/search-reading-links', {
@@ -176,12 +178,15 @@ export default function BeforeClassModule() {
 
       if (result.success && result.data.readingLinks.length > 0) {
         setReadingLinks(result.data.readingLinks);
+        setReadingLinksSummary(result.data.summary || '');
       } else {
         setReadingLinks([]);
+        setReadingLinksSummary('');
       }
     } catch (error) {
       console.error('搜索朗读链接失败:', error);
       setReadingLinks([]);
+      setReadingLinksSummary('');
     } finally {
       setIsSearchingReading(false);
     }
@@ -399,6 +404,11 @@ export default function BeforeClassModule() {
                     重新搜索
                   </Button>
                 </div>
+                {readingLinksSummary && (
+                  <div className="text-sm text-gray-600 dark:text-gray-400 bg-blue-50 dark:bg-blue-950 p-3 rounded-lg border border-blue-100 dark:border-blue-900">
+                    {readingLinksSummary}
+                  </div>
+                )}
                 {readingLinks.map((link, index) => (
                   <div
                     key={index}
